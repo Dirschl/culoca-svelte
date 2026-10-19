@@ -13,7 +13,7 @@
 	import type { CartLineDisplay } from '$lib/licensing/cart';
 	import { MAX_CART_ITEMS } from '$lib/licensing/cart';
 	import { notifyCartUpdated } from '$lib/licensing/licenseCartStore';
-	import { redirectToLemonCheckout } from '$lib/licensing/lemonCheckoutClient';
+	import { redirectToCheckout } from '$lib/licensing/checkoutClient';
 
 	let loading = true;
 	let checkoutLoading = false;
@@ -157,7 +157,7 @@
 				throw new Error(data?.error || data?.message || 'Checkout fehlgeschlagen');
 			}
 			if (data.checkoutUrl) {
-				redirectToLemonCheckout(data.checkoutUrl);
+				redirectToCheckout(data.checkoutUrl);
 				return;
 			}
 			throw new Error('Keine Checkout-URL erhalten');
@@ -180,8 +180,8 @@
 		<header class="cart-header">
 			<h1>Warenkorb</h1>
 			<p class="intro">
-				Sammeln Sie Bildlizenzen und bezahlen Sie alle Positionen in einem Checkout über Lemon
-				Squeezy. Maximal {MAX_CART_ITEMS} Bilder pro Warenkorb.
+				Sammeln Sie Bildlizenzen und bezahlen Sie alle Positionen sicher über Paddle.
+				Maximal {MAX_CART_ITEMS} Bilder pro Warenkorb.
 			</p>
 		</header>
 
@@ -288,7 +288,7 @@
 						Mit dem Kauf akzeptieren Sie die
 						<a href="/web/license#kommerziell">Culoca-Lizenzbedingungen</a>
 						sowie die <a href="/web/license#zahlung">Zahlungs- und Rückerstattungsinfos</a>
-						und <a href="/web/widerruf">Widerrufsbelehrung</a> (Lemon Squeezy).
+						und <a href="/web/widerruf">Widerrufsbelehrung</a> (Paddle).
 					</p>
 					<p class="download-hint">
 						In Culoca werden die erworbenen Lizenzen im

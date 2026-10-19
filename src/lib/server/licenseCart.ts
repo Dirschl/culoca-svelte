@@ -1,9 +1,9 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { getPublicItemHref } from '$lib/content/routing';
 import { getTierPriceCents, type LicenseTier } from '$lib/licensing/tiers';
-import type { LemonSqueezyConfig } from '$lib/server/lemonSqueezy';
+import type { LicensePricingConfig } from '$lib/server/licensePayments';
 import { isItemEligibleForSale } from '$lib/server/licensingSale';
-import { isCulocaSalesEnabled } from '$lib/server/lemonSqueezy';
+import { isCulocaSalesEnabled } from '$lib/server/licensePayments';
 import { MAX_CART_ITEMS, type CartLineDisplay } from '$lib/licensing/cart';
 
 const ITEM_SELECT =
@@ -64,7 +64,7 @@ export async function addToCart(
 	userId: string,
 	itemId: string,
 	tier: LicenseTier,
-	lemonConfig: Pick<LemonSqueezyConfig, 'defaultStandardPriceCents' | 'defaultExtendedPriceCents'>
+	pricing: LicensePricingConfig
 ) {
 	const { count } = await supabase
 		.from('license_cart_items')
@@ -102,8 +102,8 @@ export async function addToCart(
 	}
 
 	const priceCents = getTierPriceCents(tier, item, {
-		standard: lemonConfig.defaultStandardPriceCents,
-		extended: lemonConfig.defaultExtendedPriceCents
+		standard: pricing.defaultStandardPriceCents,
+		extended: pricing.defaultExtendedPriceCents
 	});
 
 	const { error } = await supabase.from('license_cart_items').upsert(
@@ -142,13 +142,13 @@ export async function setCartItemTier(
 	userId: string,
 	itemId: string,
 	newTier: LicenseTier,
-	lemonConfig: Pick<LemonSqueezyConfig, 'defaultStandardPriceCents' | 'defaultExtendedPriceCents'>
+	pricing: LicensePricingConfig
 ) {
 	const { data: item } = await supabase.from('items').select(ITEM_SELECT).eq('id', itemId).maybeSingle();
 	if (!item) throw new Error('Bild nicht gefunden');
 	const priceCents = getTierPriceCents(newTier, item, {
-		standard: lemonConfig.defaultStandardPriceCents,
-		extended: lemonConfig.defaultExtendedPriceCents
+		standard: pricing.defaultStandardPriceCents,
+		extended: pricing.defaultExtendedPriceCents
 	});
 	const { error } = await supabase
 		.from('license_cart_items')
@@ -162,12 +162,12 @@ export async function setAllCartTiers(
 	supabase: SupabaseClient,
 	userId: string,
 	newTier: LicenseTier,
-	lemonConfig: Pick<LemonSqueezyConfig, 'defaultStandardPriceCents' | 'defaultExtendedPriceCents'>
+	pricing: LicensePricingConfig
 ) {
 	const lines = await listCartForUser(supabase, userId);
 	for (const line of lines) {
 		if (line.license_tier !== newTier) {
-			await setCartItemTier(supabase, userId, line.item_id, newTier, lemonConfig);
+			await setCartItemTier(supabase, userId, line.item_id, newTier, pricing);
 		}
 	}
 }

@@ -7,9 +7,10 @@ import { getTierPriceCents, LICENSE_TIER_LABELS, type LicenseTier } from '$lib/l
 import {
 	createLemonCheckout,
 	getLemonSqueezyConfig,
-	isCulocaSalesEnabled,
 	variantIdForTier
 } from '$lib/server/lemonSqueezy';
+import { createPaddleCheckout, getPaddleConfig } from '$lib/server/paddle';
+import { getLicensePaymentProvider, isCulocaSalesEnabled } from '$lib/server/licensePayments';
 import { absoluteUrl } from '$lib/seo/site';
 import { addToCart } from '$lib/server/licenseCart';
 
@@ -18,8 +19,9 @@ export const POST: RequestHandler = async ({ request }) => {
 		throw error(503, 'Bildverkauf ist derzeit nicht aktiviert.');
 	}
 
-	const lemonConfig = getLemonSqueezyConfig();
-	if (!lemonConfig) {
+	const provider = getLicensePaymentProvider();
+	const paymentConfig = provider === 'paddle' ? getPaddleConfig() : getLemonSqueezyConfig();
+	if (!paymentConfig) {
 		throw error(503, 'Zahlungsanbieter ist nicht konfiguriert.');
 	}
 
@@ -61,8 +63,8 @@ export const POST: RequestHandler = async ({ request }) => {
 	}
 
 	const priceCents = getTierPriceCents(tier, item, {
-		standard: lemonConfig.defaultStandardPriceCents,
-		extended: lemonConfig.defaultExtendedPriceCents
+		standard: paymentConfig.defaultStandardPriceCents,
+		extended: paymentConfig.defaultExtendedPriceCents
 	});
 
 	if (!Number.isFinite(priceCents) || priceCents < 100) {
@@ -71,7 +73,7 @@ export const POST: RequestHandler = async ({ request }) => {
 
 	if (addToCartOnly) {
 		try {
-			await addToCart(supabase, user.id, itemId, tier, lemonConfig);
+			await addToCart(supabase, user.id, itemId, tier, paymentConfig);
 			return json({ ok: true, addedToCart: true });
 		} catch (e) {
 			throw error(400, e instanceof Error ? e.message : 'Warenkorb fehlgeschlagen');
@@ -87,21 +89,40 @@ export const POST: RequestHandler = async ({ request }) => {
 		item.caption ||
 		`Lizenziertes Foto auf culoca.com — ${LICENSE_TIER_LABELS[tier]}`;
 
-	const checkout = await createLemonCheckout(lemonConfig, {
-		variantId: variantIdForTier(lemonConfig, tier),
-		priceCents,
-		productName,
-		productDescription,
-		previewImageUrl,
-		redirectUrl,
-		custom: {
-			checkout_mode: 'single',
-			buyer_user_id: user.id,
-			item_id: item.id,
-			license_tier: tier,
-			price_cents: String(priceCents)
-		}
-	});
+	const custom = {
+		checkout_mode: 'single',
+		buyer_user_id: user.id,
+		item_id: item.id,
+		license_tier: tier,
+		price_cents: String(priceCents)
+	};
+	const checkout =
+		provider === 'paddle'
+			? await createPaddleCheckout(paymentConfig as NonNullable<ReturnType<typeof getPaddleConfig>>, {
+					items: [
+						{
+							name: productName,
+							description: productDescription,
+							priceCents,
+							previewImageUrl,
+							custom: { item_id: item.id, license_tier: tier }
+						}
+					],
+					checkoutPageUrl: absoluteUrl('/checkout/paddle'),
+					custom
+				})
+			: await createLemonCheckout(paymentConfig as NonNullable<ReturnType<typeof getLemonSqueezyConfig>>, {
+					variantId: variantIdForTier(
+						paymentConfig as NonNullable<ReturnType<typeof getLemonSqueezyConfig>>,
+						tier
+					),
+					priceCents,
+					productName,
+					productDescription,
+					previewImageUrl,
+					redirectUrl,
+					custom
+				});
 
 	return json({
 		ok: true,

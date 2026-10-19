@@ -6,7 +6,7 @@
 		LICENSE_TIER_DESCRIPTIONS,
 		LICENSE_TIER_LABELS
 	} from '$lib/licensing/tiers';
-	import { LEMON_SQUEEZY_CUSTOMER_LINKS as ls } from '$lib/licensing/lemonSqueezyCustomerLinks';
+	import { paddleCustomerLinks as ls } from '$lib/licensing/paddleCustomerLinks';
 
 	export let showPurchaseSuccess = false;
 	export let showLicenseIntro = true;
@@ -122,7 +122,7 @@
 		<div class="license-intro">
 			<p>
 				Hier finden Sie alle auf culoca.com erworbenen Bildlizenzen. Rechnung und Zahlung laufen über
-				Lemon Squeezy. Downloads können Sie jederzeit erneut starten — einzeln mit allen
+				Paddle. Downloads können Sie jederzeit erneut starten — einzeln mit allen
 				Export-Optionen oder gesammelt als ZIP in voller Auflösung.
 			</p>
 			<ul class="tier-hints">
@@ -138,7 +138,7 @@
 			<p class="legal-link">
 				<a href="/web/license#kommerziell">Allgemeine Lizenzbedingungen</a>
 				· <a href="/web/license#widerruf">Rückerstattung</a>
-				· <a href={ls.myOrders} rel="noopener noreferrer">Rechnungen (LS)</a>
+				· <a href={ls.myOrders} rel="noopener noreferrer">Rechnungen &amp; Käuferhilfe (Paddle)</a>
 			</p>
 		</div>
 	{/if}

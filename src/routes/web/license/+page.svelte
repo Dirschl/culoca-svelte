@@ -1,6 +1,6 @@
 <script lang="ts">
   import InfoPageLayout from '$lib/InfoPageLayout.svelte';
-  import { LEMON_SQUEEZY_CUSTOMER_LINKS as ls } from '$lib/licensing/lemonSqueezyCustomerLinks';
+  import { paddleCustomerLinks as ls } from '$lib/licensing/paddleCustomerLinks';
   import { CULOCA_CONTACT_EMAIL, culocaContactMailto } from '$lib/site/contact';
   import {
     LICENSE_TIER_DESCRIPTIONS,
@@ -12,7 +12,7 @@
 
 <svelte:head>
   <title>Lizenzinformationen der DIRSCHL.com GmbH für culoca.com</title>
-  <meta name="description" content="Culoca Bildlizenzen: Standard- und Erweiterte Lizenz, Kauf über Lemon Squeezy, Download im Konto, Lizenz-Tausch, Rückerstattung und nicht-kommerzielle Nutzung." />
+  <meta name="description" content="Culoca Bildlizenzen: Standard- und Erweiterte Lizenz, Kauf über Paddle, Download im Konto, Lizenz-Tausch, Rückerstattung und nicht-kommerzielle Nutzung." />
   <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1" />
   <meta name="googlebot" content="index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1" />
   <meta name="bingbot" content="index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1" />
@@ -25,7 +25,7 @@
   
   <!-- Open Graph -->
   <meta property="og:title" content="Lizenzinformationen der DIRSCHL.com GmbH für culoca.com" />
-  <meta property="og:description" content="Culoca Bildlizenzen: Standard- und Erweiterte Lizenz, Kauf über Lemon Squeezy, Download im Konto, Lizenz-Tausch, Rückerstattung und nicht-kommerzielle Nutzung." />
+  <meta property="og:description" content="Culoca Bildlizenzen: Standard- und Erweiterte Lizenz, Kauf über Paddle, Download im Konto, Lizenz-Tausch, Rückerstattung und nicht-kommerzielle Nutzung." />
   <meta property="og:url" content="https://culoca.com/web/license" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="DIRSCHL.com GmbH" />
@@ -38,7 +38,7 @@
     "@context": "https://schema.org",
     "@type": "WebPage",
     "name": "Lizenzinformationen der DIRSCHL.com GmbH für culoca.com",
-    "description": "Culoca Bildlizenzen: Standard- und Erweiterte Lizenz, Kauf über Lemon Squeezy, Download im Konto, Lizenz-Tausch, Rückerstattung und nicht-kommerzielle Nutzung.",
+    "description": "Culoca Bildlizenzen: Standard- und Erweiterte Lizenz, Kauf über Paddle, Download im Konto, Lizenz-Tausch, Rückerstattung und nicht-kommerzielle Nutzung.",
     "url": "https://culoca.com/web/license",
     "inLanguage": "de",
     "caption": "License Information for culoca.com, DIRSCHL.com GmbH",
@@ -107,17 +107,17 @@
   <div id="sicher-kaufen" class="highlight-box trust-box">
     <h2>Sicher kaufen — Ihre Rechte auf einen Blick</h2>
     <ul class="trust-list">
-      <li><strong>Sichere Zahlung</strong> über Lemon Squeezy (Merchant of Record) — Karte, PayPal u. a.</li>
-      <li><strong>Rechnung per E-Mail</strong> von Lemon Squeezy; jederzeit abrufbar unter
-        <a href={ls.myOrders} rel={externalLinkRel}>Meine Bestellungen</a></li>
+      <li><strong>Sichere Zahlung</strong> über Paddle (Merchant of Record) — Karte, PayPal u. a.</li>
+      <li><strong>Rechnung und Kaufbestätigung per E-Mail</strong> von Paddle; Käuferhilfe unter
+        <a href={ls.myOrders} rel={externalLinkRel}>paddle.net</a></li>
       <li><strong>Download dauerhaft</strong> in Ihrem Culoca-Konto unter
         <a href="/dashboard?section=licenses">Gekaufte Lizenzen</a></li>
       <li><strong>Falsches Bild?</strong> Unkomplizierter <a href="#tausch">Lizenz-Tausch</a> nach Kontaktaufnahme</li>
-      <li><strong>Rückerstattung</strong> über Lemon Squeezy — Schritte und Links unter
+      <li><strong>Rückerstattung</strong> über Paddle — Schritte und Links unter
         <a href="#widerruf">Rückerstattung &amp; Widerruf</a></li>
     </ul>
     <p class="trust-links">
-      Lemon Squeezy:
+      Paddle:
       <a href={ls.buyerTerms} rel={externalLinkRel}>Käufer-AGB</a> ·
       <a href={ls.privacy} rel={externalLinkRel}>Datenschutz</a> ·
       <a href={ls.help} rel={externalLinkRel}>Hilfe &amp; Kontakt</a>
@@ -154,8 +154,8 @@
   <h3>Kaufablauf</h3>
   <ol>
     <li>Auf der Bildseite Lizenzstufe wählen und <strong>in den Warenkorb</strong> legen (auch mehrere Bilder möglich).</li>
-    <li>Im <a href="/warenkorb">Warenkorb</a> prüfen und <strong>zur Kasse</strong> — Checkout bei Lemon Squeezy.</li>
-    <li>Nach erfolgreicher Zahlung: Download-Rechte in <a href="/dashboard?section=licenses">Gekaufte Lizenzen</a>; Rechnung von Lemon Squeezy per E-Mail.</li>
+    <li>Im <a href="/warenkorb">Warenkorb</a> prüfen und <strong>zur Kasse</strong> — Checkout bei Paddle.</li>
+    <li>Nach erfolgreicher Zahlung: Download-Rechte in <a href="/dashboard?section=licenses">Gekaufte Lizenzen</a>; Rechnung von Paddle per E-Mail.</li>
   </ol>
 
   <h3>Erlaubt / nicht erlaubt (beide Stufen)</h3>
@@ -177,11 +177,11 @@
   </p>
   <div class="highlight-box">
     <dl class="partner-list">
-      <dt>Lemon Squeezy (Merchant of Record)</dt>
+      <dt>Paddle (Merchant of Record)</dt>
       <dd>
         Verkauf und Abrechnung des Kaufpreises, Zahlungsabwicklung, Rechnung, Umsatzsteuer/VAT,
         Rückerstattungen der Zahlung. Rechtliche Grundlage:
-        <a href={ls.buyerTerms} rel={externalLinkRel}>Lemon Squeezy Käufer-AGB</a>.
+        <a href={ls.buyerTerms} rel={externalLinkRel}>Paddle Käufer-AGB</a>.
       </dd>
       <dt>DIRSCHL.com GmbH / Culoca (Anbieter der Plattform)</dt>
       <dd>
@@ -209,19 +209,19 @@
   <p>
     Schreiben Sie dazu an
     <a href={culocaContactMailto}>{CULOCA_CONTACT_EMAIL}</a> mit
-    <strong>Bestellnummer</strong> (aus der Lemon-Squeezy-Kaufbestätigung) und den gewünschten Bild-Links.
+    <strong>Bestellnummer</strong> (aus der Paddle-Kaufbestätigung) und den gewünschten Bild-Links.
     Ein Tausch ist eine Kulanzregelung von Culoca/DIRSCHL.com GmbH und ersetzt kein gesetzliches Widerrufsrecht;
     bei berechtigten Rückerstattungen der Zahlung gilt der Abschnitt
     <a href="#widerruf">Rückerstattung &amp; Widerruf</a>.
   </p>
 
-  <h2 id="zahlung">Zahlung, Rechnung &amp; Lemon Squeezy</h2>
+  <h2 id="zahlung">Zahlung, Rechnung &amp; Paddle</h2>
   <p>
     Zahlungen für Culoca-Bildlizenzen werden ausschließlich über
-    <strong><a href={ls.home} rel={externalLinkRel}>Lemon Squeezy</a></strong> abgewickelt.
+    <strong><a href={ls.home} rel={externalLinkRel}>Paddle</a></strong> abgewickelt.
     Auf Ihrer Kreditkarten- oder Kontoauszugszeile erscheint typischerweise ein Eintrag wie
-    <em>LEMSQZY*</em> oder <em>Lemon Squeezy</em> — das ist der reguläre Händler des Zahlungsvorgangs.
-    <a href={ls.chargeHelp} rel={externalLinkRel}>Mehr zu Abbuchungen von Lemon Squeezy</a>.
+    <em>PADDLE.NET*</em> oder <em>Paddle</em> — das ist der reguläre Händler des Zahlungsvorgangs.
+    <a href={ls.chargeHelp} rel={externalLinkRel}>Mehr zu Abbuchungen von Paddle</a>.
   </p>
   <ul>
     <li>Zahlungsabwicklung (Karte, PayPal u. a., je nach Land)</li>
@@ -233,21 +233,20 @@
   <h3>Rechnung &amp; Bestellübersicht abrufen</h3>
   <ul class="resource-links">
     <li>
-      <a href={ls.myOrders} rel={externalLinkRel}><strong>Meine Bestellungen (Lemon Squeezy)</strong></a> —
-      alle Käufe über Lemon Squeezy; Anmeldung per Magic-Link an Ihre Checkout-E-Mail.
-      <span class="link-hint">(<a href={ls.myOrdersDocs} rel={externalLinkRel}>Anleitung</a>)</span>
+      <a href={ls.myOrders} rel={externalLinkRel}><strong>Paddle-Käuferhilfe</strong></a> —
+      Kauf suchen, Rechnung klären oder Rückerstattung anfragen.
     </li>
     <li>
-      <a href={ls.culocaBilling} rel={externalLinkRel}><strong>Culoca-Kundenbereich (Billing)</strong></a> —
-      Bestell- und Rechnungsübersicht speziell für den Culoca-Store.
+      <a href="/dashboard?section=licenses"><strong>Culoca-Lizenzbereich</strong></a> —
+      erworbene Bildlizenzen und erneute Downloads.
     </li>
     <li>
-      <strong>Kaufbestätigung per E-Mail</strong> — enthält Bestellnummer, Rechnung und Links von Lemon Squeezy.
+      <strong>Kaufbestätigung per E-Mail</strong> — enthält Bestellnummer, Rechnung und Links von Paddle.
     </li>
   </ul>
 
   <p>
-    Lemon Squeezy:
+    Paddle:
     <a href={ls.buyerTerms} rel={externalLinkRel}>Käufer-AGB</a>,
     <a href={ls.privacy} rel={externalLinkRel}>Datenschutz</a>,
     <a href={ls.help} rel={externalLinkRel}>Hilfe &amp; Kontakt</a>.
@@ -271,12 +270,12 @@
       <a href={culocaContactMailto}>Culoca-Support</a> mit Bestellnummer kontaktieren.
     </li>
     <li>
-      <strong>Rückerstattung der Zahlung</strong> über Lemon Squeezy:
+      <strong>Rückerstattung der Zahlung</strong> über Paddle:
       <ul>
         <li>Link in Ihrer <strong>Kaufbestätigungs-E-Mail</strong>, oder</li>
         <li><a href={ls.myOrders} rel={externalLinkRel}>Meine Bestellungen</a> bzw.
           <a href={ls.culocaBilling} rel={externalLinkRel}>Culoca-Kundenbereich</a>, oder</li>
-        <li><a href={ls.help} rel={externalLinkRel}>Lemon Squeezy Hilfe &amp; Kontakt</a></li>
+        <li><a href={ls.help} rel={externalLinkRel}>Paddle Käuferhilfe &amp; Kontakt</a></li>
       </ul>
     </li>
     <li>
@@ -286,13 +285,13 @@
   </ol>
 
   <div class="highlight-box">
-    <h3 class="box-heading">Hinweis zu Rückerstattungen (Lemon Squeezy)</h3>
+    <h3 class="box-heading">Hinweis zu Rückerstattungen (Paddle)</h3>
     <p>
-      Rückerstattungen werden von Lemon Squeezy als Merchant of Record
+      Rückerstattungen werden von Paddle als Merchant of Record
       <strong>im Einzelfall nach deren Richtlinie</strong> bearbeitet — siehe
       <a href={ls.buyerTerms} rel={externalLinkRel}>Käufer-AGB, Abschnitt „Payment, Taxes and Refunds“</a>.
-      Lemon Squeezy empfiehlt, zuerst den Anbieter (Culoca) zu kontaktieren; bei ungelösten Fällen
-      <a href={ls.chargeHelp} rel={externalLinkRel}>Lemon Squeezy direkt</a>.
+      Bitte kontaktieren Sie zuerst Culoca; bei ungelösten Fällen hilft
+      <a href={ls.help} rel={externalLinkRel}>Paddle direkt</a>.
     </p>
   </div>
 
@@ -301,14 +300,14 @@
     Wenn Sie Verbraucher in der EU sind, steht Ihnen grundsätzlich ein <strong>14-tägiges Widerrufsrecht</strong> zu.
     Bei <strong>digitalen Inhalten mit sofortigem Zugriff</strong> (Download direkt nach Kauf) erlischt dieses Recht,
     sobald Sie dem Beginn der Ausführung ausdrücklich zugestimmt und zur Kenntnis genommen haben, dass Sie
-    dadurch Ihr Widerrufsrecht verlieren — dies wird im <strong>Lemon-Squeezy-Checkout</strong> abgefragt
+    dadurch Ihr Widerrufsrecht verlieren — dies wird im <strong>Paddle-Checkout</strong> abgefragt
     (<a href={ls.buyerTerms} rel={externalLinkRel}>Käufer-AGB, „Digital Content“</a>).
   </p>
   <p>
     Unabhängig davon bieten wir den <a href="#tausch">Lizenz-Tausch</a> und prüfen berechtigte Anliegen
     kulant. Details: <a href="/web/widerruf">Widerrufsbelehrung</a>.
     Für Zahlungsrückbuchungen ohne vorherige Kontaktaufnahme verweisen wir auf die
-    <a href={ls.buyerTerms} rel={externalLinkRel}>Lemon-Squeezy-Käufer-AGB</a> (Chargebacks).
+    <a href={ls.buyerTerms} rel={externalLinkRel}>Paddle-Käufer-AGB</a> (Chargebacks).
   </p>
 
   <h2 id="nicht-kommerziell">Nicht-kommerzielle Nutzung (ohne Shop-Kauf)</h2>
@@ -352,7 +351,7 @@
     </ul>
     <p>
       <strong>Zahlung &amp; Rechnung:</strong>
-      <a href={ls.myOrders} rel={externalLinkRel}>Lemon Squeezy — Meine Bestellungen</a> ·
+      <a href={ls.myOrders} rel={externalLinkRel}>Paddle — Käuferhilfe</a> ·
       <a href={ls.help} rel={externalLinkRel}>Hilfe</a>
     </p>
     <p>
@@ -375,7 +374,7 @@
     <p>
       Diese Seite fasst die wesentlichen Regeln für Culoca-Bildlizenzen zusammen. Maßgeblich für Ihren Kauf sind
       zusätzlich die im Checkout bestätigten
-      <a href={ls.buyerTerms} rel={externalLinkRel}>Lemon-Squeezy-Käufer-AGB</a>,
+      <a href={ls.buyerTerms} rel={externalLinkRel}>Paddle-Käufer-AGB</a>,
       die gewählte Lizenzstufe sowie Hinweise auf der jeweiligen Bildseite.
       Stand: {new Date().getFullYear()}. Keine Rechtsberatung.
     </p>

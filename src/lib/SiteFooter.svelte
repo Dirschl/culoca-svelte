@@ -1,7 +1,7 @@
 <script lang="ts">
   import { page } from '$app/stores';
   import { PRIMARY_REGIONAL_FEED_PATH } from '$lib/content/routing';
-  import { LEMON_SQUEEZY_CUSTOMER_LINKS as ls } from '$lib/licensing/lemonSqueezyCustomerLinks';
+  import { paddleCustomerLinks as ls } from '$lib/licensing/paddleCustomerLinks';
   import { CULOCA_CONTACT_EMAIL, culocaContactMailto } from '$lib/site/contact';
 
   const year = new Date().getFullYear();
@@ -48,7 +48,7 @@
         <li><a href="/web">System</a></li>
         <li><a href="/web/license">Lizenz</a></li>
         <li>
-          <a href={ls.buyerTerms} rel={externalLinkRel}>Käufer-AGB (Lemon Squeezy)</a>
+          <a href={ls.buyerTerms} rel={externalLinkRel}>Käufer-AGB (Paddle)</a>
         </li>
         <li><a href="/web/widerruf">Widerrufsbelehrung</a></li>
         <li><a href="/web/google">Google Earth</a></li>

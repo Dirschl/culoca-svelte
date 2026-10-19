@@ -31,10 +31,10 @@ export async function grantLicensePurchase(args: {
 	itemId: string;
 	sellerProfileId: string | null;
 	licenseTier: LicenseTier;
-	lemonOrderId: string;
-	lemonOrderNumber?: string | null;
-	lemonVariantId?: string | null;
-	lemonCustomerId?: string | null;
+	providerOrderId: string;
+	providerOrderNumber?: string | null;
+	providerProductId?: string | null;
+	providerCustomerId?: string | null;
 	priceCents?: number | null;
 	currency?: string | null;
 	metadata?: Record<string, unknown>;
@@ -52,10 +52,12 @@ export async function grantLicensePurchase(args: {
 				seller_profile_id: args.sellerProfileId,
 				license_tier: args.licenseTier,
 				status: 'active',
-				lemon_order_id: args.lemonOrderId,
-				lemon_order_number: args.lemonOrderNumber ?? null,
-				lemon_variant_id: args.lemonVariantId ?? null,
-				lemon_customer_id: args.lemonCustomerId ?? null,
+				// Legacy column names are retained to avoid a production migration during
+				// the provider transition. metadata.provider identifies the source.
+				lemon_order_id: args.providerOrderId,
+				lemon_order_number: args.providerOrderNumber ?? null,
+				lemon_variant_id: args.providerProductId ?? null,
+				lemon_customer_id: args.providerCustomerId ?? null,
 				price_cents: args.priceCents ?? null,
 				currency: args.currency ?? null,
 				refunded_at: null,
@@ -70,7 +72,7 @@ export async function grantLicensePurchase(args: {
 	return data;
 }
 
-export async function revokeLicenseByOrderId(lemonOrderId: string) {
+export async function revokeLicenseByOrderId(providerOrderId: string) {
 	if (!supabaseAdmin) {
 		throw new Error('Supabase admin client not configured');
 	}
@@ -78,7 +80,7 @@ export async function revokeLicenseByOrderId(lemonOrderId: string) {
 	const { error } = await supabaseAdmin
 		.from('license_purchases')
 		.update({ status: 'refunded', refunded_at: new Date().toISOString() })
-		.eq('lemon_order_id', lemonOrderId);
+		.eq('lemon_order_id', providerOrderId);
 
 	if (error) throw error;
 }

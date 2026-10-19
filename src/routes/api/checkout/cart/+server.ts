@@ -3,9 +3,10 @@ import { createAuthedSupabaseFromRequest, requireAuthedUser } from '$lib/server/
 import {
 	createLemonCheckout,
 	getLemonSqueezyConfig,
-	isCulocaSalesEnabled,
 	variantIdForTier
 } from '$lib/server/lemonSqueezy';
+import { createPaddleCheckout, getPaddleConfig } from '$lib/server/paddle';
+import { getLicensePaymentProvider, isCulocaSalesEnabled } from '$lib/server/licensePayments';
 import { absoluteUrl } from '$lib/seo/site';
 import { LICENSE_TIER_LABELS } from '$lib/licensing/tiers';
 import { cartTotals, listCartForUser } from '$lib/server/licenseCart';
@@ -16,8 +17,9 @@ export const POST: RequestHandler = async ({ request }) => {
 	if (!isCulocaSalesEnabled()) {
 		throw error(503, 'Bildverkauf ist derzeit nicht aktiviert.');
 	}
-	const lemonConfig = getLemonSqueezyConfig();
-	if (!lemonConfig) {
+	const provider = getLicensePaymentProvider();
+	const paymentConfig = provider === 'paddle' ? getPaddleConfig() : getLemonSqueezyConfig();
+	if (!paymentConfig) {
 		throw error(503, 'Zahlungsanbieter ist nicht konfiguriert.');
 	}
 	if (!supabaseAdmin) {
@@ -59,20 +61,36 @@ export const POST: RequestHandler = async ({ request }) => {
 			? payable[0].item_title || 'Lizenziertes Foto auf culoca.com'
 			: `${payableCount} lizenzierte Fotos auf culoca.com — Standard- und/oder Erweiterte Lizenzen gemäß Warenkorb.`;
 
-	const checkout = await createLemonCheckout(lemonConfig, {
-		variantId: variantIdForTier(lemonConfig, checkoutTier),
-		priceCents: totalCents,
-		productName,
-		productDescription,
-		previewImageUrl: null,
-		redirectUrl,
-		custom: {
-			checkout_mode: 'cart',
-			buyer_user_id: user.id,
-			line_items: serializeCartLineItems(lineItems),
-			item_count: String(payableCount)
-		}
-	});
+	const custom = {
+		checkout_mode: 'cart',
+		buyer_user_id: user.id,
+		line_items: serializeCartLineItems(lineItems),
+		item_count: String(payableCount)
+	};
+	const checkout =
+		provider === 'paddle'
+			? await createPaddleCheckout(paymentConfig as NonNullable<ReturnType<typeof getPaddleConfig>>, {
+					items: payable.map((line) => ({
+						name: `${LICENSE_TIER_LABELS[line.license_tier]}: ${line.item_title || 'Culoca Foto'}`,
+						description: `Digitale Bildlizenz für ${line.item_title || 'ein Foto auf culoca.com'}`,
+						priceCents: line.price_cents,
+						custom: { item_id: line.item_id, license_tier: line.license_tier }
+					})),
+					checkoutPageUrl: absoluteUrl('/checkout/paddle'),
+					custom
+				})
+			: await createLemonCheckout(paymentConfig as NonNullable<ReturnType<typeof getLemonSqueezyConfig>>, {
+					variantId: variantIdForTier(
+						paymentConfig as NonNullable<ReturnType<typeof getLemonSqueezyConfig>>,
+						checkoutTier
+					),
+					priceCents: totalCents,
+					productName,
+					productDescription,
+					previewImageUrl: null,
+					redirectUrl,
+					custom
+				});
 
 	return json({
 		ok: true,

@@ -80,7 +80,7 @@
 				Erweiterte Lizenzen in den Warenkorb legen. Zum Testen des Kaufs die Seite im privaten
 				Fenster öffnen oder mit einem anderen Konto anmelden.
 			{:else}
-				Lizenzen legen Sie in den Warenkorb und bezahlen gesammelt über Lemon Squeezy (Merchant of
+				Lizenzen legen Sie in den Warenkorb und bezahlen gesammelt über Paddle (Merchant of
 				Record). Nach dem Kauf steht der Download dauerhaft in Ihrem Culoca-Konto bereit.
 			{/if}
 		</p>
@@ -118,7 +118,7 @@
 			Mit dem Kauf akzeptieren Sie die
 			<a href="/web/license#kommerziell">Culoca-Lizenzbedingungen</a>
 			sowie die <a href="/web/license#zahlung">Zahlungs- und Rückerstattungsinfos</a>
-			und <a href="/web/widerruf">Widerrufsbelehrung</a> (Lemon Squeezy).
+			und <a href="/web/widerruf">Widerrufsbelehrung</a> (Paddle).
 			{#if !ownerView && imageLicenseUrl}
 				· <a href={imageLicenseUrl}>Lizenzbedingungen für dieses Bild</a>
 			{/if}

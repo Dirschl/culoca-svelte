@@ -33,7 +33,7 @@ export type ItemStockSettings = {
 			error: string | null;
 		}> | null;
 	};
-	/** Culoca-eigener Verkauf (Lemon Squeezy) — Freigabe durch Kurator */
+	/** Culoca-eigener Verkauf (Paddle) — Freigabe durch Kurator */
 	culoca?: {
 		saleApproved?: boolean;
 		saleApprovedAt?: string | null;

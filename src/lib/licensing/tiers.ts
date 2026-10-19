@@ -1,5 +1,5 @@
 /**
- * Culoca-Bildlizenzen (Verkauf über Lemon Squeezy).
+ * Culoca-Bildlizenzen (Verkauf über Paddle).
  * stock_settings.culoca: Kurator-Freigabe pro Bild.
  */
 

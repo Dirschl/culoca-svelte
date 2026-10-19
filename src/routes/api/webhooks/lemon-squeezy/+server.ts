@@ -77,20 +77,21 @@ export const POST: RequestHandler = async ({ request }) => {
 				itemId: line.item_id,
 				sellerProfileId,
 				licenseTier: line.license_tier,
-				lemonOrderId: orderId,
-				lemonOrderNumber: attrs.order_number != null ? String(attrs.order_number) : null,
-				lemonVariantId:
+				providerOrderId: orderId,
+				providerOrderNumber: attrs.order_number != null ? String(attrs.order_number) : null,
+				providerProductId:
 					attrs.first_order_item && typeof attrs.first_order_item === 'object'
 						? String((attrs.first_order_item as Record<string, unknown>).variant_id ?? '') || null
 						: null,
-				lemonCustomerId: attrs.customer_id != null ? String(attrs.customer_id) : null,
+				providerCustomerId: attrs.customer_id != null ? String(attrs.customer_id) : null,
 				priceCents: linePrice,
 				currency: (attrs.currency as string) ?? null,
 				metadata: {
 					event: eventName,
 					checkout_mode: order.mode,
 					test_mode: attrs.test_mode,
-					store_id: attrs.store_id
+					store_id: attrs.store_id,
+					provider: 'lemon-squeezy'
 				}
 			});
 			granted += 1;

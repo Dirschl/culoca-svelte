@@ -1,6 +1,6 @@
 <script lang="ts">
   import InfoPageLayout from '$lib/InfoPageLayout.svelte';
-  import { LEMON_SQUEEZY_CUSTOMER_LINKS as ls } from '$lib/licensing/lemonSqueezyCustomerLinks';
+  import { paddleCustomerLinks as ls } from '$lib/licensing/paddleCustomerLinks';
   import { CULOCA_CONTACT_EMAIL, culocaContactMailto } from '$lib/site/contact';
 
   const externalLinkRel = 'noopener noreferrer';
@@ -10,7 +10,7 @@
   <title>Widerrufsbelehrung — Culoca Bildlizenzen</title>
   <meta
     name="description"
-    content="Widerrufsbelehrung für den Kauf von Culoca-Bildlizenzen: 14-Tage-Widerrufsrecht, Ausnahmen bei digitalen Inhalten, Rückerstattung über Lemon Squeezy."
+    content="Widerrufsbelehrung für den Kauf von Culoca-Bildlizenzen: 14-Tage-Widerrufsrecht, Ausnahmen bei digitalen Inhalten, Rückerstattung über Paddle."
   />
   <meta name="robots" content="index, follow" />
   <link rel="canonical" href="https://culoca.com/web/widerruf" />
@@ -20,7 +20,7 @@
   <meta property="og:title" content="Widerrufsbelehrung — Culoca Bildlizenzen" />
   <meta
     property="og:description"
-    content="Widerrufsbelehrung für Culoca-Bildlizenzen: Widerrufsrecht, digitale Inhalte, Rückerstattung über Lemon Squeezy."
+    content="Widerrufsbelehrung für Culoca-Bildlizenzen: Widerrufsrecht, digitale Inhalte, Rückerstattung über Paddle."
   />
   <meta property="og:url" content="https://culoca.com/web/widerruf" />
   <meta property="og:type" content="website" />
@@ -34,7 +34,7 @@
   <p class="lead">
     Diese Widerrufsbelehrung gilt für Verbraucher im Sinne des § 13 BGB, die über culoca.com
     <strong>kommerzielle Bildlizenzen</strong> erwerben. Zahlung und Rechnung erfolgen über
-    <a href={ls.home} rel={externalLinkRel}>Lemon Squeezy</a> als Merchant of Record.
+    <a href={ls.home} rel={externalLinkRel}>Paddle</a> als Merchant of Record.
     Nutzungsrechte und Downloads werden von Culoca bereitgestellt.
   </p>
 
@@ -52,10 +52,10 @@
   </p>
   <p>
     Die Widerrufsfrist beträgt vierzehn Tage ab dem Tag des Vertragsschlusses (Abschluss des
-    Kaufprozesses im Lemon-Squeezy-Checkout).
+    Kaufprozesses im Paddle-Checkout).
   </p>
   <p>
-    Um Ihr Widerrufsrecht auszuüben, müssen Sie uns oder Lemon Squeezy (je nach Art Ihres Anliegens,
+    Um Ihr Widerrufsrecht auszuüben, müssen Sie uns oder Paddle (je nach Art Ihres Anliegens,
     siehe unten) mittels einer eindeutigen Erklärung (z. B. per E-Mail oder per Post) über Ihren
     Entschluss, den Vertrag zu widerrufen, informieren.
   </p>
@@ -64,13 +64,12 @@
     <h3 class="box-heading">Vertragspartner beim Kauf</h3>
     <ul>
       <li>
-        <strong>Kaufpreis &amp; Rechnung:</strong> Lemon Squeezy (Merchant of Record) —
+        <strong>Kaufpreis &amp; Rechnung:</strong> Paddle (Merchant of Record) —
         Rückerstattungen der Zahlung über
-        <a href={ls.myOrders} rel={externalLinkRel}>Meine Bestellungen</a>,
-        <a href={ls.culocaBilling} rel={externalLinkRel}>Culoca-Kundenbereich</a> oder
-        <a href={ls.help} rel={externalLinkRel}>Lemon Squeezy Hilfe</a>.
+        <a href={ls.myOrders} rel={externalLinkRel}>Paddle-Käuferhilfe</a> oder
+        <a href={ls.help} rel={externalLinkRel}>Paddle-Support</a>.
         Rechtliche Grundlage:
-        <a href={ls.buyerTerms} rel={externalLinkRel}>Lemon Squeezy Käufer-AGB</a>.
+        <a href={ls.buyerTerms} rel={externalLinkRel}>Paddle Käufer-AGB</a>.
       </li>
       <li>
         <strong>Nutzungslizenz &amp; Download:</strong> DIRSCHL.com GmbH (Culoca) —
@@ -98,10 +97,10 @@
       Ihr Widerrufsrecht verlieren.</li>
   </ol>
   <p>
-    Diese Zustimmung wird im <strong>Lemon-Squeezy-Checkout</strong> eingeholt
+    Diese Zustimmung wird im <strong>Paddle-Checkout</strong> eingeholt
     (vgl. <a href={ls.buyerTerms} rel={externalLinkRel}>Käufer-AGB, „Digital Content“</a>).
     Haben Sie zugestimmt und bereits heruntergeladen, ist ein Widerruf regelmäßig ausgeschlossen;
-    in Zweifelsfällen kontaktieren Sie uns oder Lemon Squeezy.
+    in Zweifelsfällen kontaktieren Sie uns oder Paddle.
   </p>
   <p>
     Alternativ zum Widerruf: Bei versehentlich falschem Bild bieten wir einen
@@ -112,7 +111,7 @@
   <p>
     Wenn Sie den Kauf wirksam widerrufen, haben Sie Anspruch auf Erstattung aller Zahlungen, die Sie
     für den betreffenden Kauf geleistet haben, einschließlich der Lieferkosten (entfällt bei rein
-    digitalen Lizenzen). Die Erstattung erfolgt über Lemon Squeezy nach deren Richtlinie.
+    digitalen Lizenzen). Die Erstattung erfolgt über Paddle nach deren Richtlinie.
   </p>
   <p>
     Nach bestätigter Rückerstattung wird die zugehörige Bildlizenz in Ihrem Culoca-Konto
@@ -137,8 +136,8 @@
     </p>
     <p>
       — und/oder bei Rückerstattung der Zahlung —<br />
-      Lemon Squeezy (siehe Link in Ihrer Kaufbestätigung oder
-      <a href={ls.help} rel={externalLinkRel}>lemonsqueezy.com/help</a>)
+      Paddle (siehe Link in Ihrer Kaufbestätigung oder
+      <a href={ls.help} rel={externalLinkRel}>paddle.net</a>)
     </p>
     <p>
       Hiermit widerrufe(n) ich/wir (*) den von mir/uns (*) abgeschlossenen Vertrag über den Kauf
@@ -160,10 +159,9 @@
       <li>E-Mail: <a href={culocaContactMailto}>{CULOCA_CONTACT_EMAIL}</a></li>
       <li>Telefon: <a href="tel:+491799766666">+49 179 9766666</a></li>
     </ul>
-    <p><strong>Lemon Squeezy</strong> (Zahlung, Rechnung, Rückerstattung)</p>
+    <p><strong>Paddle</strong> (Zahlung, Rechnung, Rückerstattung)</p>
     <ul>
-      <li><a href={ls.myOrders} rel={externalLinkRel}>Meine Bestellungen</a></li>
-      <li><a href={ls.culocaBilling} rel={externalLinkRel}>Culoca-Kundenbereich (Billing)</a></li>
+      <li><a href={ls.myOrders} rel={externalLinkRel}>Kauf suchen und Käuferhilfe</a></li>
       <li><a href={ls.help} rel={externalLinkRel}>Hilfe &amp; Kontakt</a></li>
       <li><a href={ls.buyerTerms} rel={externalLinkRel}>Käufer-AGB</a></li>
     </ul>
@@ -174,7 +172,7 @@
     <p>
       Diese Widerrufsbelehrung ergänzt die
       <a href="/web/license">Lizenzinformationen</a> und die im Checkout bestätigten Bedingungen von
-      Lemon Squeezy. Stand: {new Date().getFullYear()}. Keine Rechtsberatung.
+      Paddle. Stand: {new Date().getFullYear()}. Keine Rechtsberatung.
     </p>
   </div>
 </InfoPageLayout>

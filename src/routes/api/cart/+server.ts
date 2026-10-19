@@ -1,6 +1,6 @@
 import { error, json, type RequestHandler } from '@sveltejs/kit';
 import { createAuthedSupabaseFromRequest, requireAuthedUser } from '$lib/server/authedSupabase';
-import { getLemonSqueezyConfig, isCulocaSalesEnabled } from '$lib/server/lemonSqueezy';
+import { getLicensePaymentConfig, isCulocaSalesEnabled } from '$lib/server/licensePayments';
 import {
 	addToCart,
 	cartTotals,
@@ -17,11 +17,11 @@ function salesGuard() {
 	if (!isCulocaSalesEnabled()) {
 		throw error(503, 'Bildverkauf ist derzeit nicht aktiviert.');
 	}
-	const lemonConfig = getLemonSqueezyConfig();
-	if (!lemonConfig) {
+	const payment = getLicensePaymentConfig();
+	if (!payment) {
 		throw error(503, 'Zahlungsanbieter ist nicht konfiguriert.');
 	}
-	return lemonConfig;
+	return payment.config;
 }
 
 function requireCartDb() {
@@ -59,7 +59,7 @@ export const GET: RequestHandler = async ({ request }) => {
 };
 
 export const POST: RequestHandler = async ({ request }) => {
-	const lemonConfig = salesGuard();
+	const pricing = salesGuard();
 	const { user, db } = await requireCartUser(request);
 	const body = await request.json().catch(() => ({}));
 	const itemId = typeof body?.itemId === 'string' ? body.itemId : '';
@@ -68,7 +68,7 @@ export const POST: RequestHandler = async ({ request }) => {
 	if (tier !== 'standard' && tier !== 'extended') throw error(400, 'Ungültige Lizenzstufe');
 
 	try {
-		await addToCart(db, user.id, itemId, tier, lemonConfig);
+		await addToCart(db, user.id, itemId, tier, pricing);
 		const lines = await listCartForUser(db, user.id);
 		return json({ ok: true, ...cartTotals(lines), lines });
 	} catch (e) {
@@ -78,13 +78,13 @@ export const POST: RequestHandler = async ({ request }) => {
 };
 
 export const PATCH: RequestHandler = async ({ request }) => {
-	const lemonConfig = salesGuard();
+	const pricing = salesGuard();
 	const { user, db } = await requireCartUser(request);
 	const body = await request.json().catch(() => ({}));
 
 	try {
 		if (body?.setAllTier === 'standard' || body?.setAllTier === 'extended') {
-			await setAllCartTiers(db, user.id, body.setAllTier, lemonConfig);
+			await setAllCartTiers(db, user.id, body.setAllTier, pricing);
 			const lines = await listCartForUser(db, user.id);
 			return json({ ok: true, ...cartTotals(lines), lines });
 		}
@@ -94,7 +94,7 @@ export const PATCH: RequestHandler = async ({ request }) => {
 		if (!itemId || (tier !== 'standard' && tier !== 'extended')) {
 			throw error(400, 'itemId und tier erforderlich');
 		}
-		await setCartItemTier(db, user.id, itemId, tier, lemonConfig);
+		await setCartItemTier(db, user.id, itemId, tier, pricing);
 		const lines = await listCartForUser(db, user.id);
 		return json({ ok: true, ...cartTotals(lines), lines });
 	} catch (e) {
