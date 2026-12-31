@@ -1,3 +1,4 @@
+-- HISTORISCH: Nicht erneut anwenden. Die offene item_views-Regel wurde durch 2026-12-19_culoca-rls.sql ersetzt.
 -- =============================================================================
 -- FIX SUPABASE SECURITY LINTER ISSUES
 -- =============================================================================
@@ -63,7 +64,7 @@ CREATE POLICY "Allow read types for all" ON public.types
   FOR SELECT USING (true);
 
 -- spatial_ref_sys: siehe database-migrations/2026-03-24_enable-rls-supabase-linter.sql
--- (RLS + SELECT-Policy für Referenzdaten; Linter 0013).
+-- (PostGIS in ein nicht exponiertes Schema verschieben; Linter 0013).
 
 
 -- =============================================================================
