@@ -1232,14 +1232,13 @@
 				);
 			}
 
-			const response = await fetch('/api/log-item-view', {
+			const response = await authFetch('/api/log-item-view', {
 				method: 'POST',
 				headers: {
 					'Content-Type': 'application/json'
 				},
 				body: JSON.stringify({
 					itemId,
-					visitorId: visitorId,
 					visitorLat: visitorLat,
 					visitorLon: visitorLon,
 					referer: document.referrer,

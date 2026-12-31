@@ -17,7 +17,7 @@ export const POST = async ({ request }) => {
 
     let query = supabaseAdmin
       .from('items')
-      .update({ profile_id: toUserId })
+      .update({ profile_id: toUserId, user_id: toUserId })
       .eq('profile_id', fromUserId);
 
     // If specific item IDs are provided, filter by them

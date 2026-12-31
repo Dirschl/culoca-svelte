@@ -1,7 +1,8 @@
 import { json, error } from '@sveltejs/kit';
-import { supabase } from '$lib/supabaseClient';
+import { requireAdmin } from '$lib/server/authedSupabase';
 
-export const POST = async () => {
+export const POST = async ({ request }) => {
+  const supabase = await requireAdmin(request);
   try {
     console.log('Starting delete all images process...');
 

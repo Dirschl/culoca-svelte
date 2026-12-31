@@ -6,6 +6,7 @@
 </svelte:head>
 
 <script lang="ts">
+  import { authFetch } from '$lib/authFetch';
   import { onMount } from 'svelte';
   import { supabase } from '$lib/supabaseClient';
   import { goto } from '$app/navigation';
@@ -33,12 +34,10 @@
     }
 
     const { data: { user } } = await supabase.auth.getUser();
-    console.log('Current user email:', user?.email);
-    console.log('Current user ID:', user?.id);
-    
-    // Check for admin access (johann.dirschl@gmx.de or specific user ID)
-    if (user?.email === 'johann.dirschl@gmx.de' || user?.id === '0ceb2320-0553-463b-971a-a0eef5ecdf09') {
-      console.log('Admin access granted');
+    const { data: profile } = user
+      ? await supabase.from('profiles').select('role_id').eq('id', user.id).maybeSingle()
+      : { data: null };
+    if (profile?.role_id === 3) {
       isAdmin = true;
     } else {
       console.log('Access denied for:', user?.email, 'ID:', user?.id);
@@ -62,7 +61,7 @@
     }
 
     try {
-      const response = await fetch('/api/admin/create-user', {
+      const response = await authFetch('/api/admin/create-user', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

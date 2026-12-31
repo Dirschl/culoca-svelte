@@ -20,11 +20,22 @@ export const POST: RequestHandler = async ({ request, getClientAddress }) => {
     return json({ error: 'Server configuration error' }, { status: 500 });
   }
   
-  const supabase = createClient(supabaseUrl, supabaseKey);
-  
+  const authorization = request.headers.get('authorization');
+  const supabase = createClient(supabaseUrl, supabaseKey, {
+    auth: { persistSession: false },
+    global: { headers: authorization ? { Authorization: authorization } : {} }
+  });
+
   try {
-    const { itemId, referer, userAgent, visitorId, visitorLat, visitorLon } = await request.json();
-    
+    let visitorId: string | null = null;
+    if (authorization) {
+      if (!authorization.startsWith('Bearer ')) return json({ error: 'Invalid session' }, { status: 401 });
+      const { data, error } = await supabase.auth.getUser();
+      if (error || !data.user) return json({ error: 'Invalid session' }, { status: 401 });
+      visitorId = data.user.id;
+    }
+    const { itemId, referer, userAgent, visitorLat, visitorLon } = await request.json();
+
     if (!itemId) {
       return json({ error: 'Item ID is required' }, { status: 400 });
     }
@@ -43,15 +54,7 @@ export const POST: RequestHandler = async ({ request, getClientAddress }) => {
       .eq('id', itemId)
       .maybeSingle();
     
-    console.log('[Log Item View] Debug info:', {
-      itemId,
-      visitorId,
-      visitorType,
-      visitorLat,
-      visitorLon,
-      refererUrl,
-      clientAddress
-    });
+    if (!itemOwner) return json({ error: 'Item not found' }, { status: 404 });
 
     // Validate GPS coordinates more strictly
     let validLat = null;
@@ -73,13 +76,7 @@ export const POST: RequestHandler = async ({ request, getClientAddress }) => {
       }
     }
 
-    console.log('[Log Item View] GPS validation:', {
-      original: { lat: visitorLat, lon: visitorLon },
-      validated: { lat: validLat, lon: validLon }
-    });
-
-    // Strategy 1: Try with GPS parameters first
-    let { data, error } = await supabase.rpc('log_item_view', {
+    const { error } = await supabase.rpc('log_item_view', {
       p_item_id: itemId,
       p_visitor_id: visitorId || null,
       p_referer: refererUrl,
@@ -93,7 +90,7 @@ export const POST: RequestHandler = async ({ request, getClientAddress }) => {
     if (error) {
       console.log('[Log Item View] GPS function failed, trying without GPS:', error.message);
       
-      const { data: fallbackData, error: fallbackError } = await supabase.rpc('log_item_view', {
+      const { error: fallbackError } = await supabase.rpc('log_item_view', {
         p_item_id: itemId,
         p_visitor_id: visitorId || null,
         p_referer: refererUrl,
@@ -105,64 +102,20 @@ export const POST: RequestHandler = async ({ request, getClientAddress }) => {
         console.log('[Log Item View] Basic function also failed, trying direct insert:', fallbackError.message);
         
         // Strategy 3: Direct insert into item_views table
-        try {
-          const { data: insertData, error: insertError } = await supabase
-            .from('item_views')
-            .insert({
-              item_id: itemId,
-              visitor_id: visitorId || null,
-              referer: refererUrl,
-              user_agent: userAgentString,
-              ip_address: clientAddress,
-              // Skip GPS data to avoid type issues
-              distance_meters: null,
-              visitor_lat: null,
-              visitor_lon: null
-            })
-            .select()
-            .single();
-          
-          if (insertError) {
-            console.error('[Log Item View] Direct insert failed:', insertError);
-            return json({ 
-              error: 'Failed to log item view', 
-              details: insertError,
-              strategy: 'direct_insert_failed'
-            }, { status: 500 });
-          }
-          
-          console.log('[Log Item View] Successfully logged view via direct insert');
-          data = insertData;
-          error = null;
-        } catch (insertException) {
-          console.error('[Log Item View] Direct insert exception:', insertException);
-          return json({ 
-            error: 'Failed to log item view', 
-            details: insertException,
-            strategy: 'direct_insert_exception'
-          }, { status: 500 });
-        }
-      } else {
-        console.log('[Log Item View] Successfully logged view via basic function');
-        data = fallbackData;
-        error = null;
+        // Visitors have insert permission, but may not read tracking rows.
+        const { error: insertError } = await supabase.from('item_views').insert({
+          item_id: itemId,
+          visitor_id: visitorId,
+          referer: refererUrl,
+          user_agent: userAgentString,
+          ip_address: clientAddress
+        });
+        if (insertError) return json({ error: 'Failed to log item view' }, { status: 500 });
       }
     }
 
-    if (error) {
-      console.error('[Log Item View] All strategies failed:', error);
-      return json({ 
-        error: 'Failed to log item view', 
-        details: error,
-        strategy: 'all_failed'
-      }, { status: 500 });
-    }
-
-    console.log(`[Log Item View] Successfully logged view for item ${itemId} as ${visitorType}`);
-    console.log('[Log Item View] Database response:', data);
-
     try {
-      await supabase.from('item_events').insert({
+      const { error: eventError } = await supabase.from('item_events').insert({
         item_id: itemId,
         actor_user_id: visitorId || null,
         owner_user_id: itemOwner?.profile_id || itemOwner?.user_id || null,
@@ -176,6 +129,7 @@ export const POST: RequestHandler = async ({ request, getClientAddress }) => {
           visitor_lon: validLon
         }
       });
+      if (eventError) throw eventError;
     } catch (eventError) {
       console.warn('[Log Item View] Failed to log item event:', eventError);
     }
@@ -191,7 +145,6 @@ export const POST: RequestHandler = async ({ request, getClientAddress }) => {
     console.error('[Log Item View] Unexpected error:', error);
     return json({ 
       error: 'Internal server error', 
-      details: error,
       strategy: 'unexpected_error'
     }, { status: 500 });
   }

@@ -39,14 +39,11 @@
     try {
       // Check if user is admin
       const { data: { user } } = await supabase.auth.getUser();
-      console.log('Current user:', user?.id);
-      
-      if (user) {
-        // Simplified admin check - allow access for testing
+      const { data: profile } = user
+        ? await supabase.from('profiles').select('role_id').eq('id', user.id).maybeSingle()
+        : { data: null };
+      if (profile?.role_id === 3) {
         isAdmin = true;
-        console.log('Admin access granted for testing');
-        
-        // Load data if admin
         await loadUsers();
         await loadItems();
       }
@@ -202,7 +199,7 @@
     try {
       const { error } = await supabase
         .from('items')
-        .update({ user_id: newUserId })
+        .update({ user_id: newUserId, profile_id: newUserId })
         .eq('id', editingItem.id);
 
       if (error) throw error;

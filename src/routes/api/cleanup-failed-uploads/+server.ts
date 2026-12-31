@@ -1,5 +1,5 @@
 import { json, error } from '@sveltejs/kit';
-import { supabase } from '$lib/supabaseClient';
+import { requireAdmin } from '$lib/server/authedSupabase';
 
 // IDs of images without GPS data (failed uploads)
 const failedImageIds = [
@@ -10,7 +10,8 @@ const failedImageIds = [
   '822fa03b-e3aa-4879-a2d6-87ae7749b206'
 ];
 
-export const POST = async () => {
+export const POST = async ({ request }) => {
+  const supabase = await requireAdmin(request);
   try {
     console.log('Starting cleanup of failed uploads...');
     const results = [];

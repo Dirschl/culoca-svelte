@@ -41,12 +41,10 @@
     }
 
     const { data: { user } } = await supabase.auth.getUser();
-    console.log('Current user email:', user?.email);
-    console.log('Current user ID:', user?.id);
-    
-    // Check for admin access (johann.dirschl@gmx.de or specific user ID)
-    if (user?.email === 'johann.dirschl@gmx.de' || user?.id === '0ceb2320-0553-463b-971a-a0eef5ecdf09') {
-      console.log('Admin access granted');
+    const { data: profile } = user
+      ? await supabase.from('profiles').select('role_id').eq('id', user.id).maybeSingle()
+      : { data: null };
+    if (profile?.role_id === 3) {
       isAdmin = true;
       await loadAnalytics();
     } else {

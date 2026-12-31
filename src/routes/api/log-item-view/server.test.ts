@@ -11,6 +11,7 @@ describe('/api/log-item-view POST', () => {
     const itemEventsInsertMock = vi.fn().mockResolvedValue({ data: null, error: null });
 
     return {
+      auth: { getUser: vi.fn().mockResolvedValue({ data: { user: { id: 'user-1' } }, error: null }) },
       from: vi.fn((tableName: string) => {
         if (tableName === 'items') {
           return {
@@ -76,11 +77,12 @@ describe('/api/log-item-view POST', () => {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
+          Authorization: 'Bearer fixture',
           Referer: 'http://localhost/item/test'
         },
         body: JSON.stringify({
           itemId: 'item-1',
-          visitorId: 'user-1',
+          visitorId: 'untrusted',
           visitorLat: 48.123,
           visitorLon: 12.456,
           userAgent: 'Vitest Browser'
@@ -106,5 +108,20 @@ describe('/api/log-item-view POST', () => {
         })
       })
     );
+  });
+
+  it('ignores a visitor ID supplied by an anonymous caller', async () => {
+    const client = createSupabaseMock();
+    createClientMock.mockReturnValue(client);
+    const { POST } = await import('./+server');
+    const response = await POST({
+      request: new Request('http://localhost/api/log-item-view', {
+        method: 'POST', body: JSON.stringify({ itemId: 'item-1', visitorId: 'untrusted' })
+      }),
+      getClientAddress: () => '127.0.0.1'
+    } as any);
+    expect(response.status).toBe(200);
+    expect(client.rpc).toHaveBeenCalledWith('log_item_view', expect.objectContaining({ p_visitor_id: null }));
+    expect(client.from('item_events').insert).toHaveBeenCalledWith(expect.objectContaining({ actor_user_id: null }));
   });
 });

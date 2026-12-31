@@ -1,5 +1,5 @@
 import { json, error } from '@sveltejs/kit';
-import { supabase } from '$lib/supabaseClient';
+import { requireItemMutation } from '$lib/server/authedSupabase';
 import { createClient } from 'webdav';
 import { slugifySegment } from '$lib/content/routing';
 import { sanitizeContentHtml } from '$lib/content/html';
@@ -15,12 +15,13 @@ import {
   getAdobeStockStateFromItem
 } from '$lib/stock/itemStockSettings';
 
-export const DELETE = async ({ params }) => {
+export const DELETE = async ({ params, request }) => {
   const { id } = params;
   if (!id) {
     throw error(400, 'Missing id');
   }
 
+  const supabase = await requireItemMutation(request, id, 'delete');
   const { count: childCount, error: childCountError } = await supabase
     .from('items')
     .select('id', { count: 'exact', head: true })
@@ -40,27 +41,21 @@ export const DELETE = async ({ params }) => {
     );
   }
 
-  // 1. Hole Item aus DB
-  const { data: item, error: fetchError } = await supabase
+  // Delete only the row authorized by RLS. Never remove files for a denied mutation.
+  const { data: item, error: deleteError } = await supabase
     .from('items')
-    .select('id, path_512, path_2048, path_64, original_url')
+    .delete()
     .eq('id', id)
-    .single();
-
-  if (fetchError || !item) {
-    throw error(404, 'Item not found');
-  }
+    .select('id, path_512, path_2048, path_64, original_url')
+    .maybeSingle();
+  if (deleteError) throw error(409, 'Inhalt konnte nicht gelöscht werden.');
+  if (!item) throw error(404, 'Item not found');
 
   // 2. Lösche Bilder aus Supabase Storage
-  const filesToDelete = [];
-  if (item.path_512) filesToDelete.push(item.path_512);
-  if (item.path_2048) filesToDelete.push(item.path_2048);
-  if (item.path_64) filesToDelete.push(item.path_64);
-
-  if (filesToDelete.length > 0) {
-    await supabase.storage.from('images-512').remove([item.path_512]);
-    await supabase.storage.from('images-2048').remove([item.path_2048]);
-    await supabase.storage.from('images-64').remove([item.path_64]);
+  for (const [bucket, path] of [
+    ['images-512', item.path_512], ['images-2048', item.path_2048], ['images-64', item.path_64]
+  ]) {
+    if (path) await supabase.storage.from(bucket).remove([path]);
   }
 
   // 3. Lösche Original von Hetzner (WebDAV)
@@ -82,16 +77,6 @@ export const DELETE = async ({ params }) => {
     } catch (e) {
       hetznerDeleted = false;
     }
-  }
-
-  // 4. Lösche DB-Eintrag
-  const { error: deleteError } = await supabase
-    .from('items')
-    .delete()
-    .eq('id', id);
-
-  if (deleteError) {
-    throw error(500, 'Failed to delete item from database');
   }
 
   return json({ success: true, hetznerDeleted });
@@ -138,6 +123,8 @@ export const PATCH = async ({ params, request }) => {
   if (!id) {
     throw error(400, 'Missing id');
   }
+
+  const supabase = await requireItemMutation(request, id, 'edit');
 
   // Parse JSON body
   let body: Record<string, unknown>;
@@ -406,11 +393,6 @@ export const PATCH = async ({ params, request }) => {
     const dual = buildAdobeDualWrite(existingItem.stock_settings, next);
     Object.assign(updateData, dual);
   }
-
-  // Optional: Authentifizierung und Besitz prüfen (hier nur als Beispiel, ggf. anpassen)
-  // const user = locals.user; // oder aus JWT, falls vorhanden
-  // const { data: item } = await supabase.from('items').select('profile_id').eq('id', id).single();
-  // if (!item || item.profile_id !== user.id) throw error(403, 'Not allowed');
 
   // Update in DB
   const { data, error: updateError } = await supabase

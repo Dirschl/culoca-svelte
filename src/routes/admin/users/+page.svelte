@@ -6,6 +6,7 @@
 </svelte:head>
 
 <script lang="ts">
+  import { authFetch } from '$lib/authFetch';
   import { onMount } from 'svelte';
   import { supabase } from '$lib/supabaseClient';
   import { goto } from '$app/navigation';
@@ -199,7 +200,7 @@
     try {
       console.log('Loading auth users from:', `${baseUrl}/api/admin/auth-users`);
       // This requires admin API - we'll use a server endpoint
-      const response = await fetch(`${baseUrl}/api/admin/auth-users`, {
+      const response = await authFetch(`${baseUrl}/api/admin/auth-users`, {
         method: 'GET',
         headers: {
           'Content-Type': 'application/json',
@@ -226,7 +227,7 @@
     }
 
     try {
-      const response = await fetch(`${baseUrl}/api/admin/delete-user-permanently`, {
+      const response = await authFetch(`${baseUrl}/api/admin/delete-user-permanently`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -260,7 +261,7 @@
     }
 
     try {
-      const response = await fetch(`${baseUrl}/api/admin/delete-user`, {
+      const response = await authFetch(`${baseUrl}/api/admin/delete-user`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -317,7 +318,7 @@
   async function checkEmailExists(email: string) {
     try {
       console.log('Checking email from:', `${baseUrl}/api/admin/auth-users`);
-      const response = await fetch(`${baseUrl}/api/admin/auth-users`, {
+      const response = await authFetch(`${baseUrl}/api/admin/auth-users`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -357,7 +358,7 @@
         console.log('✅ Email is available');
       }
 
-      const response = await fetch(`${baseUrl}/api/admin/update-user`, {
+      const response = await authFetch(`${baseUrl}/api/admin/update-user`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -393,7 +394,7 @@
     try {
       console.log(`🔄 Refreshing cache for table: ${table || 'all'}, userId: ${userId || 'all'}`);
       
-      const response = await fetch(`${baseUrl}/api/admin/refresh-cache`, {
+      const response = await authFetch(`${baseUrl}/api/admin/refresh-cache`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -425,7 +426,7 @@
     try {
       console.log(`🔄 Force updating user: ${userId}`, updates);
       
-      const response = await fetch(`${baseUrl}/api/admin/force-update-user`, {
+      const response = await authFetch(`${baseUrl}/api/admin/force-update-user`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

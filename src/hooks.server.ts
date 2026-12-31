@@ -1,3 +1,4 @@
+import { requireAdmin } from '$lib/server/authedSupabase';
 import type { Handle } from '@sveltejs/kit';
 import { GEO_ROUTE_PREFIX } from '$lib/geo/hierarchy';
 
@@ -27,6 +28,11 @@ function legacyGeoRedirectTarget(pathname: string): string | null {
 
 export const handle: Handle = async ({ event, resolve }) => {
 	const pathname = event.url.pathname;
+
+	// Service-role handlers must be authorized before accessing the admin client.
+	if (event.route.id?.startsWith('/api/admin/')) {
+		await requireAdmin(event.request);
+	}
 
 	// Upload liegt unter /upload (früher /foto/upload)
 	if (pathname === '/foto/upload' || pathname.startsWith('/foto/upload/')) {

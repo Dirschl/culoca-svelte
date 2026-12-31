@@ -6,7 +6,7 @@ import exifr from 'exifr';
 import { Buffer } from 'buffer';
 import { createClient as createWebdavClient } from 'webdav';
 import dotenv from 'dotenv';
-import { jwtDecode } from 'jwt-decode'; // npm install jwt-decode, Typ: any
+import { requireAuthedUser } from '$lib/server/authedSupabase';
 import {
   analyzeImageModeration,
   refreshSimilarityVectorForItem,
@@ -114,9 +114,6 @@ export const POST = async ({ request }) => {
       ? 0
       : Number(panoramaHeadingRaw);
 
-    // NEW: Allow profile_id to be passed explicitly from the client.
-    const passedProfileId = form.get('profile_id') as string | null;
-
     if (!filenames.length) {
       console.log('No filenames received');
       throw error(400, 'No filenames received');
@@ -138,31 +135,9 @@ export const POST = async ({ request }) => {
       }
     });
     
-    // Debug: Log authentication status
-    console.log('Auth check - User from cookie:', jwt ? 'JWT present' : 'No JWT');
-    
-    // Check Authorization header as fallback
-    const authHeaderFallback = request.headers.get('authorization');
-    console.log('Auth header:', authHeaderFallback ? 'present' : 'missing');
-    
-    // JWT im Backend direkt dekodieren
-    let authenticatedUser = null;
-    if (jwt) {
-      try {
-        const decoded: any = jwtDecode(jwt);
-        // Supabase verwendet "sub" als User-ID im JWT
-        authenticatedUser = { id: decoded.sub };
-        console.log('User from JWT:', authenticatedUser.id);
-      } catch (err) {
-        console.log('JWT decode failed:', err);
-      }
-    }
-    // Überall, wo authenticatedUser?.id verwendet wird, prüfe auf null
-    if (!authenticatedUser || !authenticatedUser.id) {
-      console.log('No authenticated user found');
-      throw error(401, 'Nicht angemeldet. Bitte zuerst einloggen.');
-    }
-    
+    if (!jwt) throw error(401, 'Bitte zuerst anmelden.');
+    const authenticatedUser = await requireAuthedUser(supabase);
+
     // SECURITY: Additional check for user profile completeness
     let userProfile = null;
     try {
@@ -218,10 +193,6 @@ export const POST = async ({ request }) => {
     }
     console.log('save_originals Pref:', saveOriginalsPref);
     console.log('privacy_mode:', privacyMode);
-
-    // Prefer value coming from form; fall back to authenticated user id, otherwise null
-    const profile_id = passedProfileId || authenticatedUser?.id || null;
-    console.log('Using profile_id:', profile_id);
 
     const results = [];
     const successfulUploads: string[] = [];
