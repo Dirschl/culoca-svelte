@@ -1,14 +1,14 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from '@sveltejs/kit';
-import { supabase } from '$lib/supabaseClient';
+import { createAuthedSupabaseFromRequest, requireAuthedUser } from '$lib/server/authedSupabase';
 
-export const GET: RequestHandler = async ({ locals }) => {
+export const GET: RequestHandler = async ({ request }) => {
   try {
-    const user = locals.user;
-    
-    if (!user) {
+    if (!request.headers.get('authorization')?.startsWith('Bearer ')) {
       return json({ hasAdminPermission: false });
     }
+    const supabase = createAuthedSupabaseFromRequest(request);
+    const user = await requireAuthedUser(supabase);
 
     // Check if user has admin permission
     const { data: hasPermission, error } = await supabase.rpc('has_permission', {
