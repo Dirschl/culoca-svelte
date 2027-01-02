@@ -56,7 +56,8 @@ export const GET: RequestHandler = async () => {
     // Entfernt: Keine Slug-Mappings mehr
     // Sitemap enthält nur korrekte Datenbank-Slugs
 
-    const { data: typeRows } = await supabase.from('types').select('*');
+    const { data: typeRows, error: typeError } = await supabase.from('types').select('*');
+    if (typeError) throw typeError;
     const typeMap = new Map<number, any>();
     for (const typeRow of typeRows || []) {
       typeMap.set(typeRow.id, typeRow);
@@ -68,62 +69,25 @@ export const GET: RequestHandler = async () => {
     }
 
     // Fetch all public items in batches to bypass limits
-    let allItems: any[] = [];
-    
-    try {
-      console.log('[Sitemap] Attempting to fetch all items from database...');
-      
-      // Fetch items in batches of 1000
-      let offset = 0;
-      const batchSize = 1000;
-      let hasMore = true;
-      
-      while (hasMore) {
-        console.log(`[Sitemap] Fetching batch starting at offset ${offset}...`);
-        
-        const { data, error } = await supabase
-          .from('items')
-          .select('id, slug, title, description, path_2048, path_512, created_at, updated_at, type_id, group_root_item_id, group_slug, canonical_path, country_slug, country_name, state_slug, state_name, region_slug, region_name, district_slug, district_name, municipality_slug, municipality_name, show_in_main_feed, is_private, ends_at, profile_id, stock_settings')
-          .not('slug', 'is', null)
-          // Auch Motive aufnehmen, bei denen nur die grosse Variante vorhanden ist.
-          .or('path_2048.not.is.null,path_512.not.is.null')
-          // Public items include false and null (legacy rows)
-          .or('is_private.eq.false,is_private.is.null')
-          .order('updated_at', { ascending: false })
-          .order('id', { ascending: true })
-          .range(offset, offset + batchSize - 1);
-        
-        if (error) {
-          console.error('[Sitemap] Database error:', error);
-          break;
-        }
-        
-        const batch = data || [];
-        allItems = allItems.concat(batch);
-        console.log(`[Sitemap] Fetched batch of ${batch.length} items, total: ${allItems.length}`);
-        
-        // If we got less than batchSize, we've reached the end
-        if (batch.length < batchSize) {
-          hasMore = false;
-        } else {
-          offset += batchSize;
-        }
-      }
-      
-      console.log(`[Sitemap] Total items fetched: ${allItems.length}`);
-      
-      // Debug: Log first few items to see what we got
-      if (allItems.length > 0) {
-        console.log('[Sitemap] Sample items:', allItems.slice(0, 3));
-        console.log('[Sitemap] Sample timestamps:', allItems.slice(0, 3).map(item => ({
-          slug: item.slug,
-          created_at: item.created_at,
-          updated_at: item.updated_at
-        })));
-      }
-    } catch (error) {
-      console.error('[Sitemap] Critical database error:', error);
-      // Continue with empty items array
+    const allItems: any[] = [];
+    const batchSize = 1000;
+    for (let offset = 0; ; offset += batchSize) {
+      const { data, error } = await supabase
+        .from('items')
+        .select('id, slug, created_at, updated_at, type_id, group_root_item_id, group_slug, canonical_path, country_slug, country_name, state_slug, state_name, region_slug, region_name, district_slug, district_name, municipality_slug, municipality_name, show_in_main_feed, is_private, ends_at, profile_id')
+        .not('slug', 'is', null)
+        .or('path_2048.not.is.null,path_512.not.is.null')
+        .or('is_private.eq.false,is_private.is.null')
+        .or('admin_hidden.eq.false,admin_hidden.is.null')
+        .order('updated_at', { ascending: false })
+        .order('id', { ascending: true })
+        .range(offset, offset + batchSize - 1);
+
+      // Bei einem Teilfehler keine unvollständige Sitemap als Erfolg zwischenspeichern.
+      if (error) throw error;
+      const batch = data || [];
+      allItems.push(...batch);
+      if (batch.length < batchSize) break;
     }
 
     const rootIds = Array.from(
@@ -135,10 +99,11 @@ export const GET: RequestHandler = async () => {
     );
     const rootMap = new Map<string, any>();
     if (rootIds.length > 0) {
-      const { data: rootRows } = await supabase
+      const { data: rootRows, error: rootError } = await supabase
         .from('items')
         .select('id, slug, type_id, group_slug, canonical_path, country_slug, country_name, state_slug, state_name, region_slug, region_name, district_slug, district_name, municipality_slug, municipality_name')
         .in('id', rootIds);
+      if (rootError) throw rootError;
 
       for (const rootRow of rootRows || []) {
         rootMap.set(rootRow.id, rootRow);
@@ -260,11 +225,12 @@ export const GET: RequestHandler = async () => {
 
     const publicProfileIds = Array.from(itemCountsByProfile.keys());
     if (publicProfileIds.length > 0) {
-      const { data: profiles } = await supabase
+      const { data: profiles, error: profileError } = await supabase
         .from('profiles')
         .select('id, accountname')
         .in('id', publicProfileIds)
         .not('accountname', 'is', null);
+      if (profileError) throw profileError;
 
       for (const profile of profiles || []) {
         if (!profile.accountname) continue;
@@ -310,7 +276,8 @@ export const GET: RequestHandler = async () => {
     return new Response(xml, {
       headers: {
         'Content-Type': 'application/xml',
-        'Cache-Control': 'public, max-age=3600' // Cache for 1 hour for better performance
+        'Cache-Control': 'public, max-age=300',
+        'Vercel-CDN-Cache-Control': 'public, s-maxage=300, stale-while-revalidate=300'
       }
     });
 

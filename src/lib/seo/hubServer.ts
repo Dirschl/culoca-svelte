@@ -346,32 +346,36 @@ function mapGeoSelectRowToInput(row: GeoSelectRow): GeoHierarchyInput {
  */
 async function fetchAllGeoInputsGlobalBatched(): Promise<GeoHierarchyInput[]> {
   const supabase = createServerSupabase();
-  const out: GeoHierarchyInput[] = [];
-  let from = 0;
-  /** PostgREST `max-rows` ist oft 1000 — Seitengröße anpassen, sonst bricht die Schleife nach dem ersten Teilbatch ab. */
   const pageSize = 1000;
-  while (true) {
-    const { data, error: qError } = await supabase
+  async function fetchPage(from: number) {
+    // Nur diese Spalten bestimmen das Land, inklusive der Ableitung aus dem Landkreis.
+    const result = await supabase
       .from('items')
-      .select(GEO_FILTER_SELECT)
+      .select('country_slug,country_name,district_slug,district_name', from === 0 ? { count: 'exact' } : {})
       .eq('admin_hidden', false)
       .is('group_root_item_id', null)
       .not('slug', 'is', null)
       .or('is_private.eq.false,is_private.is.null')
       .order('id', { ascending: true })
       .range(from, from + pageSize - 1);
-    if (qError) {
-      throw error(500, qError.message);
-    }
-    const rows = (data || []) as GeoSelectRow[];
-    if (!rows.length) break;
-    for (const row of rows) {
-      out.push(mapGeoSelectRowToInput(row));
-    }
-    from += rows.length;
-    if (rows.length < pageSize) break;
+    if (result.error) throw error(500, result.error.message);
+    return result;
   }
-  return out;
+
+  const first = await fetchPage(0);
+  const rows = first.data ?? [];
+  if (!rows.length) return [];
+  // Die erste Antwort berücksichtigt auch ein kleineres PostgREST-Zeilenlimit.
+  const stride = rows.length;
+  if (first.count == null) throw error(500, 'Anzahl der Geo-Einträge fehlt');
+  for (let offset = stride; offset < first.count; offset += 4 * stride) {
+    const pages = [];
+    for (let i = 0; i < 4 && offset + i * stride < first.count; i++) {
+      pages.push(fetchPage(offset + i * stride));
+    }
+    for (const page of await Promise.all(pages)) rows.push(...(page.data ?? []));
+  }
+  return rows.map(mapGeoSelectRowToInput);
 }
 
 async function fetchAllGeoInputsForHubBatched(args: {
@@ -413,7 +417,20 @@ async function fetchAllGeoInputsForHubBatched(args: {
   return out;
 }
 
-export async function loadGeoHomeOverview() {
+// Nur aggregierte öffentliche Länderzahlen teilen, keine Einträge oder Sitzungsdaten.
+let overview: { expires: number; result: ReturnType<typeof buildGeoHomeOverview> } | undefined;
+
+export function loadGeoHomeOverview() {
+  if (overview && overview.expires > Date.now()) return overview.result;
+  const result = buildGeoHomeOverview().catch((err) => {
+    if (overview?.result === result) overview = undefined;
+    throw err;
+  });
+  overview = { expires: Date.now() + 60_000, result };
+  return result;
+}
+
+async function buildGeoHomeOverview() {
   const rows = await fetchAllGeoInputsGlobalBatched();
   const countryMap = new Map<string, { label: string; path: string; count: number }>();
 

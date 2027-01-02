@@ -52,13 +52,14 @@ function hasDisplayableImagePath(p512: string | null | undefined, p2048: string 
 /** Varianten inkl. Einträge nur mit path_2048 (path_512 fehlt noch) – wie im regionalen Hub */
 async function attachDiscoverVariants(
   supabase: ServerSupabase,
-  items: DiscoverRow[]
+  items: DiscoverRow[],
+  markIncomplete: () => void
 ): Promise<Array<DiscoverRow & { variants: VariantRow[]; child_count: number }>> {
   if (!items.length) {
     return items.map((i) => ({ ...i, variants: [], child_count: 0 }));
   }
   const rootIds = items.map((i) => i.id);
-  const { data: variantRows } = await supabase
+  const { data: variantRows, error } = await supabase
     .from('items')
     .select('id, slug, path_512, path_2048, width, height, group_root_item_id, created_at')
     .in('group_root_item_id', rootIds)
@@ -67,6 +68,10 @@ async function attachDiscoverVariants(
     .not('slug', 'is', null)
     .order('created_at', { ascending: false });
 
+  if (error) {
+    markIncomplete();
+    console.error('[home] variants', error);
+  }
   const variantsByRoot = new Map<string, VariantRow[]>();
   for (const row of variantRows || []) {
     const rootId = row.group_root_item_id as string | null;
@@ -87,13 +92,9 @@ async function attachDiscoverVariants(
   }));
 }
 
-async function loadDashboardDiscover(supabase: ServerSupabase) {
-  const empty = { upcomingEvents: [] as DiscoverRow[], latestPhotos: [] as DiscoverRow[], latestFirms: [] as DiscoverRow[] };
+async function loadUpcomingEvents(supabase: ServerSupabase, markIncomplete: () => void) {
   const eventType = DEFAULT_CONTENT_TYPE_BY_SLUG.get('event');
-  const fotoType = DEFAULT_CONTENT_TYPE_BY_SLUG.get('foto');
-  const firmaType = DEFAULT_CONTENT_TYPE_BY_SLUG.get('firma');
-  if (!eventType || !fotoType || !firmaType) return empty;
-
+  if (!eventType) return [];
   const nowMs = Date.now();
 
   const { data: rawEvents, error: evErr } = await supabase
@@ -109,6 +110,7 @@ async function loadDashboardDiscover(supabase: ServerSupabase) {
     .limit(80);
 
   if (evErr) {
+    markIncomplete();
     console.error('[home] dashboard discover events', evErr);
   }
 
@@ -123,58 +125,13 @@ async function loadDashboardDiscover(supabase: ServerSupabase) {
     })
     .slice(0, 10) as DiscoverRow[];
 
-  const upcomingEventsWithVariants = await attachDiscoverVariants(supabase, upcomingEventsRaw);
-  const upcomingEvents = upcomingEventsWithVariants.map((item) => ({
+  return attachDiscoverVariants(supabase, upcomingEventsRaw.map((item) => ({
     ...item,
     canonical_path: getPublicItemHref(item)
-  }));
-
-  const { data: rawPhotos, error: phErr } = await supabase
-    .from('items')
-    .select(DISCOVER_SELECT)
-    .eq('type_id', fotoType.id)
-    .eq('is_private', false)
-    .eq('admin_hidden', false)
-    .is('group_root_item_id', null)
-    .not('slug', 'is', null)
-    .order('created_at', { ascending: false })
-    .limit(20);
-
-  if (phErr) {
-    console.error('[home] dashboard discover photos', phErr);
-  }
-
-  const photosWithVariants = await attachDiscoverVariants(supabase, (rawPhotos || []) as DiscoverRow[]);
-  const latestPhotos = photosWithVariants.map((item) => ({
-    ...item,
-    canonical_path: getPublicItemHref(item)
-  }));
-
-  const { data: rawFirms, error: frErr } = await supabase
-    .from('items')
-    .select(DISCOVER_SELECT)
-    .eq('type_id', firmaType.id)
-    .eq('is_private', false)
-    .eq('admin_hidden', false)
-    .is('group_root_item_id', null)
-    .not('slug', 'is', null)
-    .order('created_at', { ascending: false })
-    .limit(20);
-
-  if (frErr) {
-    console.error('[home] dashboard discover firms', frErr);
-  }
-
-  const firmsWithVariants = await attachDiscoverVariants(supabase, (rawFirms || []) as DiscoverRow[]);
-  const latestFirms = firmsWithVariants.map((item) => ({
-    ...item,
-    canonical_path: getPublicItemHref(item)
-  }));
-
-  return { upcomingEvents, latestPhotos, latestFirms };
+  })), markIncomplete);
 }
 
-export const load: PageServerLoad = async () => {
+export const load: PageServerLoad = async ({ setHeaders }) => {
   const supabaseUrl = (
     process.env.PUBLIC_SUPABASE_URL ||
     process.env.VITE_SUPABASE_URL ||
@@ -193,95 +150,57 @@ export const load: PageServerLoad = async () => {
     auth: { persistSession: false }
   });
 
-  type SectionItem = {
-    id: string;
-    slug: string;
-    title: string | null;
-    description: string | null;
-    caption: string | null;
-    canonical_path: string | null;
-    path_512: string | null;
-    path_2048: string | null;
-    width: number | null;
-    height: number | null;
-    created_at: string | null;
-    starts_at: string | null;
-    ends_at: string | null;
-    lat: number | null;
-    lon: number | null;
-    country_slug?: string | null;
-    district_slug?: string | null;
-    municipality_slug?: string | null;
-    country_name?: string | null;
-    district_name?: string | null;
-    municipality_name?: string | null;
-    locality_name?: string | null;
-  };
-
-  type Section = {
-    typeId: number;
-    slug: string;
-    name: string;
-    description: string;
-    items: SectionItem[];
-    totalCount: number;
-  };
-
-  const sections: Section[] = [];
-
+  let incomplete = false;
+  const markIncomplete = () => { incomplete = true; };
   const typeQueries = DEFAULT_CONTENT_TYPES.map(async (type) => {
-    try {
-      const { count } = await supabase
-        .from('items')
-        .select('*', { count: 'exact', head: true })
-        .eq('type_id', type.id)
-        .eq('is_private', false)
-        .eq('admin_hidden', false)
-        .is('group_root_item_id', null)
-        .not('slug', 'is', null);
+    // Der Entdecken-Bereich verwendet dieselbe Sortierung und dieselben Filter.
+    const discover = type.slug === 'foto' || type.slug === 'firma';
+    const { data, count, error } = await supabase
+      .from('items')
+      .select(DISCOVER_SELECT, { count: 'exact' })
+      .eq('type_id', type.id)
+      .eq('is_private', false)
+      .eq('admin_hidden', false)
+      .is('group_root_item_id', null)
+      .not('slug', 'is', null)
+      .order('created_at', { ascending: false })
+      .limit(discover ? 20 : ITEMS_PER_SECTION);
 
-      if (!count || count === 0) return null;
-
-      const { data, error } = await supabase
-        .from('items')
-        .select(
-          'id, slug, title, description, caption, canonical_path, country_slug, state_slug, region_slug, district_slug, municipality_slug, country_name, state_name, region_name, district_name, municipality_name, locality_name, path_512, path_2048, width, height, created_at, starts_at, ends_at, lat, lon'
-        )
-        .eq('type_id', type.id)
-        .eq('is_private', false)
-        .eq('admin_hidden', false)
-        .is('group_root_item_id', null)
-        .not('slug', 'is', null)
-        .order('created_at', { ascending: false })
-        .limit(ITEMS_PER_SECTION);
-
-      if (error || !data?.length) return null;
-
-      return {
+    if (error) {
+      markIncomplete();
+      console.error('[home] section', type.slug, error);
+    }
+    if (!data?.length) return null;
+    const items = (data as DiscoverRow[]).map((item) => ({
+      ...item,
+      canonical_path: getPublicItemHref(item)
+    }));
+    return {
+      section: {
         typeId: type.id,
         slug: type.slug,
         name: type.name,
         description: type.description,
-        items: (data as SectionItem[]).map((item) => ({
-          ...item,
-          canonical_path: getPublicItemHref(item)
-        })),
-        totalCount: count
-      } satisfies Section;
-    } catch {
-      return null;
-    }
+        items: items.slice(0, ITEMS_PER_SECTION),
+        totalCount: count ?? items.length
+      },
+      latest: discover ? await attachDiscoverVariants(supabase, items, markIncomplete) : []
+    };
   });
 
-  const results = await Promise.all(typeQueries);
-  for (const r of results) {
-    if (r) sections.push(r);
-  }
-
+  const [results, upcomingEvents, geoOverview] = await Promise.all([
+    Promise.all(typeQueries),
+    loadUpcomingEvents(supabase, markIncomplete),
+    loadGeoHomeOverview()
+  ]);
+  if (incomplete) setHeaders({ 'cache-control': 'private, no-store' });
+  const sections = results.flatMap((result) => result ? [result.section] : []);
   const totalItems = sections.reduce((sum, s) => sum + s.totalCount, 0);
-
-  const dashboardDiscover = await loadDashboardDiscover(supabase);
-  const geoOverview = await loadGeoHomeOverview();
+  const dashboardDiscover = {
+    upcomingEvents,
+    latestPhotos: results.find((r) => r?.section.slug === 'foto')?.latest ?? [],
+    latestFirms: results.find((r) => r?.section.slug === 'firma')?.latest ?? []
+  };
 
   return { sections, totalItems, dashboardDiscover, geoOverview };
 };

@@ -44,6 +44,7 @@ export const GET: RequestHandler = async () => {
         .not('slug', 'is', null)
         .or('path_2048.not.is.null,path_512.not.is.null')
         .or('is_private.eq.false,is_private.is.null')
+        .or('admin_hidden.eq.false,admin_hidden.is.null')
         .order('updated_at', { ascending: false })
         .order('id', { ascending: true })
         .range(offset, offset + BATCH_SIZE - 1);
@@ -98,7 +99,8 @@ export const GET: RequestHandler = async () => {
     return new Response(xml, {
       headers: {
         'Content-Type': 'application/xml',
-        'Cache-Control': 'public, max-age=3600'
+        'Cache-Control': 'public, max-age=300',
+        'Vercel-CDN-Cache-Control': 'public, s-maxage=300, stale-while-revalidate=300'
       }
     });
   } catch (error) {
