@@ -1,3 +1,4 @@
+import { mirrorPictures } from '$lib/server/webPictureStore';
 import { json, error } from '@sveltejs/kit';
 import { createClient } from '@supabase/supabase-js';
 import { resizeJPG, getImageQualitySettings } from '$lib/image';
@@ -932,6 +933,13 @@ export const POST = async ({ request }) => {
           console.warn('Failed to refresh similarity vector after upload:', vectorError);
         }
 
+        if (dbData) {
+          await mirrorPictures(dbData, {
+            64: upload64Error ? undefined : sizes[format64Key],
+            512: sizes[format512Key],
+            2048: upload2048Error ? undefined : sizes[format2048Key]
+          });
+        }
         results.push(dbData);
         successfulUploads.push(filename);
         console.log(`✅ Successfully processed: ${filename}`);

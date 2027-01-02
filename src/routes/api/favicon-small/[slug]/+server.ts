@@ -1,3 +1,4 @@
+import { readPicture } from '$lib/server/webPictureStore';
 import { error } from '@sveltejs/kit';
 import { supabase } from '$lib/supabaseClient';
 
@@ -21,13 +22,13 @@ export const GET = async ({ params }) => {
     console.log('🔍 Querying database for slug:', slug);
     const { data: item, error: dbError } = await supabase
       .from('items')
-      .select('id, path_64, path_512, title, original_name')
+      .select('id, path_64, path_512, title, original_name, is_private, admin_hidden, updated_at, created_at')
       .eq('slug', slug)
       .single();
 
     console.log('🔍 Database result:', { item, dbError });
 
-    if (dbError || !item) {
+    if (dbError || !item || item.is_private || item.admin_hidden) {
       console.log('🔍 Item not found for slug:', slug);
       return new Response(null, {
         status: 404,
@@ -61,7 +62,7 @@ export const GET = async ({ params }) => {
 
     // 4. Hole das Bild von Supabase
     console.log('🔍 Fetching image from Supabase...');
-    const response = await fetch(imageUrl);
+    const response = await readPicture(item, item.path_64 ? 64 : 512) ?? await fetch(imageUrl);
     
     console.log('🔍 Supabase response:', { status: response.status, ok: response.ok, headers: Object.fromEntries(response.headers.entries()) });
     

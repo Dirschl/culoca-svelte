@@ -1,3 +1,4 @@
+import { removePictures } from '$lib/server/webPictureStore';
 import { json, error } from '@sveltejs/kit';
 import { requireAdmin } from '$lib/server/authedSupabase';
 
@@ -80,6 +81,7 @@ export const POST = async ({ request }) => {
           console.error(`Error deleting from database:`, deleteDbError);
           results.push({ id: imageId, status: 'error', message: deleteDbError.message });
         } else {
+          await removePictures(imageId);
           console.log(`Successfully deleted image ${imageId} from database`);
           results.push({ id: imageId, status: 'deleted' });
         }

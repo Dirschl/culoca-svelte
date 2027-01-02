@@ -1,3 +1,4 @@
+import { mirrorPictures, removePictures } from '$lib/server/webPictureStore';
 import { json } from '@sveltejs/kit';
 import { createClient } from '@supabase/supabase-js';
 import { createClient as createWebdavClient } from 'webdav';
@@ -306,6 +307,8 @@ export async function POST({ params, request }: any) {
     const path512 = `${item.id}${extension512}`;
     const path64 = `${item.id}${extension64}`;
 
+    // The existing files can change even if a later resize or DB update fails.
+    await removePictures(item.id);
     const { error: upload2048Error } = await serverClient.storage.from('images-2048').upload(path2048, sizes[format2048Key], {
       upsert: true,
       contentType: qualitySettings.format2048 === 'webp' ? 'image/webp' : 'image/jpeg'
@@ -421,7 +424,7 @@ export async function POST({ params, request }: any) {
       .update(updatePayload)
       .eq('id', item.id)
       .select(
-        'id, slug, original_name, original_url, path_2048, path_512, path_64, width, height, type_id, profile_id, group_root_item_id, country_slug, district_slug, municipality_slug, title, description, caption, motif_label, keywords, country_name, state_name, region_name, district_name, municipality_name, locality_name, page_settings, location_needs_review, location_source, location_confidence, taxonomy_slug_suffix, created_at, updated_at'
+        'id, slug, is_private, admin_hidden, original_name, original_url, path_2048, path_512, path_64, width, height, type_id, profile_id, group_root_item_id, country_slug, district_slug, municipality_slug, title, description, caption, motif_label, keywords, country_name, state_name, region_name, district_name, municipality_name, locality_name, page_settings, location_needs_review, location_source, location_confidence, taxonomy_slug_suffix, created_at, updated_at'
       );
 
     if (updateError) {
@@ -451,6 +454,10 @@ export async function POST({ params, request }: any) {
         'Datenbank enthält nach dem Update andere path_* Werte als erwartet (Trigger/View?). Bitte Logs und items-Zeile prüfen.'
       );
     }
+
+    await mirrorPictures(updatedItem, {
+      64: sizes[format64Key], 512: sizes[format512Key], 2048: sizes[format2048Key]
+    });
 
     console.log('[rerender] OK', { itemId: item.id, path512, path2048, path64 });
 

@@ -1,5 +1,6 @@
+import { readPicture } from '$lib/server/webPictureStore';
 /**
- * Öffentliche Bild-Auslieferung (Supabase Storage → Browser)
+ * Öffentliche Bild-Auslieferung (privates Blob oder Supabase → Browser)
  *
  * | Modus              | URL / Verwendung                         | X-Robots-Tag (Bild) |
  * |--------------------|------------------------------------------|----------------------|
@@ -211,7 +212,12 @@ export async function respondPublicImage(
 		const xRobotsTag = noImageIndex ? 'noimageindex' : 'index, follow, max-image-preview:large';
 
 		const plan = buildStorageFetchPlan(item.id, item.path_512, item.path_2048, requestedSize);
-		const hit = await fetchFirstAvailableImage(plan);
+		const first = plan[0];
+		const size = first?.bucket === 'images-512' ? 512 : 2048;
+		const started = performance.now();
+		const mirror = first && first.path === (size === 512 ? item.path_512 : item.path_2048) ? await readPicture(item, size) : null;
+		const hit = mirror ? { ...first, response: mirror } : await fetchFirstAvailableImage(plan);
+		const timing = (mirror ? 'blob' : 'supabase') + ';dur=' + Math.round(performance.now() - started);
 
 		if (!hit) {
 			console.error(
@@ -269,6 +275,7 @@ export async function respondPublicImage(
 
 		const headers = new Headers({
 			'Content-Type': finalContentType,
+			'Server-Timing': timing,
 			'Cache-Control': PUBLIC_IMAGE_CACHE_CONTROL,
 			'Content-Disposition': `inline; filename="${actualSlug}${fileExtension}"`,
 			'Access-Control-Allow-Origin': '*',

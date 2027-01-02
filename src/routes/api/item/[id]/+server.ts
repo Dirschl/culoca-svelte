@@ -1,3 +1,4 @@
+import { removePictures } from '$lib/server/webPictureStore';
 import { json, error } from '@sveltejs/kit';
 import { requireItemMutation } from '$lib/server/authedSupabase';
 import { createClient } from 'webdav';
@@ -50,6 +51,8 @@ export const DELETE = async ({ params, request }) => {
     .maybeSingle();
   if (deleteError) throw error(409, 'Inhalt konnte nicht gelöscht werden.');
   if (!item) throw error(404, 'Item not found');
+
+  await removePictures(item.id);
 
   // 2. Lösche Bilder aus Supabase Storage
   for (const [bucket, path] of [

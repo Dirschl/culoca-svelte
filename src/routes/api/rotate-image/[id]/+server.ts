@@ -1,3 +1,4 @@
+import { mirrorPictures, removePictures, type Size } from '$lib/server/webPictureStore';
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { createClient } from '@supabase/supabase-js';
@@ -47,10 +48,12 @@ export const POST: RequestHandler = async ({ params, request }) => {
 
     // Bilder rotieren
     const sizes = [
-      { bucket: 'images-64', path: image.path_64 },
-      { bucket: 'images-512', path: image.path_512 },
-      { bucket: 'images-2048', path: image.path_2048 }
-    ];
+      { pixels: 64, bucket: 'images-64', path: image.path_64 },
+      { pixels: 512, bucket: 'images-512', path: image.path_512 },
+      { pixels: 2048, bucket: 'images-2048', path: image.path_2048 }
+    ] as const;
+    await removePictures(image.id);
+    const rotated: Partial<Record<Size, Buffer>> = {};
     let successCount = 0;
     let totalCount = 0;
     console.log('Starting rotation for image:', id);
@@ -96,6 +99,7 @@ export const POST: RequestHandler = async ({ params, request }) => {
           console.error(`Upload error for ${size.bucket}/${size.path}:`, uploadError);
         } else {
           console.log(`Successfully rotated ${size.bucket}/${size.path}`);
+          rotated[size.pixels] = rotatedBuffer;
           successCount++;
         }
       } catch (error) {
@@ -106,6 +110,10 @@ export const POST: RequestHandler = async ({ params, request }) => {
     
     // Return success even if only some images were rotated
     if (successCount > 0) {
+      const { data: current } = await supabase.from('items')
+        .update({ updated_at: new Date().toISOString() }).eq('id', image.id)
+        .select('id,path_64,path_512,path_2048,is_private,admin_hidden,updated_at,created_at').maybeSingle();
+      if (current) await mirrorPictures(current, rotated);
       return json({ 
         success: true, 
         message: `Successfully rotated ${successCount}/${totalCount} images`,

@@ -1,3 +1,4 @@
+import { readPicture } from '$lib/server/webPictureStore';
 import { error } from '@sveltejs/kit';
 import { supabase } from '$lib/supabaseClient';
 
@@ -21,11 +22,11 @@ export const GET = async ({ params }) => {
     // 1. Hole das Item aus der DB
     const { data: item, error: dbError } = await supabase
       .from('items')
-      .select('id, path_512, title, original_name')
+      .select('id, path_512, title, original_name, is_private, admin_hidden, updated_at, created_at')
       .eq('slug', slug)
       .single();
 
-    if (dbError || !item) {
+    if (dbError || !item || item.is_private || item.admin_hidden) {
       // Return 404 instead of throwing error to prevent 500
       return new Response(null, {
         status: 404,
@@ -53,7 +54,7 @@ export const GET = async ({ params }) => {
     const imageUrl = `${baseUrl}/images-512/${item.path_512}`;
 
     // 4. Hole das Bild von Supabase
-    const response = await fetch(imageUrl);
+    const response = await readPicture(item, 512) ?? await fetch(imageUrl);
     
     if (!response.ok) {
       // Return 404 instead of throwing error to prevent 500
