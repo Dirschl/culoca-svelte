@@ -131,7 +131,7 @@ async function loadUpcomingEvents(supabase: ServerSupabase, markIncomplete: () =
   })), markIncomplete);
 }
 
-export const load: PageServerLoad = async ({ setHeaders }) => {
+async function loadPublicHome() {
   const supabaseUrl = (
     process.env.PUBLIC_SUPABASE_URL ||
     process.env.VITE_SUPABASE_URL ||
@@ -193,7 +193,6 @@ export const load: PageServerLoad = async ({ setHeaders }) => {
     loadUpcomingEvents(supabase, markIncomplete),
     loadGeoHomeOverview()
   ]);
-  if (incomplete) setHeaders({ 'cache-control': 'private, no-store' });
   const sections = results.flatMap((result) => result ? [result.section] : []);
   const totalItems = sections.reduce((sum, s) => sum + s.totalCount, 0);
   const dashboardDiscover = {
@@ -202,5 +201,30 @@ export const load: PageServerLoad = async ({ setHeaders }) => {
     latestFirms: results.find((r) => r?.section.slug === 'firma')?.latest ?? []
   };
 
-  return { sections, totalItems, dashboardDiscover, geoOverview };
+  return { incomplete, data: { sections, totalItems, dashboardDiscover, geoOverview } };
+}
+
+// Pro Prozess nur öffentliche Daten teilen. Keine Requests, Header oder HTML-Antworten speichern.
+let home: { expires: number; result: ReturnType<typeof loadPublicHome> } | undefined;
+
+export const load: PageServerLoad = async ({ request, url, locals, setHeaders }) => {
+  const anonymous = request.method === 'GET' && !url.search && !locals.user &&
+    !request.headers.has('cookie') && !request.headers.has('authorization');
+  const cached = anonymous && home && home.expires > Date.now() ? home.result : undefined;
+  const result = cached ?? loadPublicHome();
+  if (anonymous && !cached) home = { expires: Date.now() + 30_000, result };
+
+  try {
+    const { data, incomplete } = await result;
+    if (incomplete) {
+      if (home?.result === result) home = undefined;
+      setHeaders({ 'cache-control': 'private, no-store' });
+    } else if (anonymous) {
+      setHeaders({ 'server-timing': cached ? 'home;desc="hit"' : 'home;desc="miss"' });
+    }
+    return data;
+  } catch (err) {
+    if (home?.result === result) home = undefined;
+    throw err;
+  }
 };

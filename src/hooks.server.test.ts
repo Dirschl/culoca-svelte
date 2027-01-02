@@ -14,15 +14,7 @@ async function documentResponse(path: string, init: RequestInit = {}, response: 
 }
 
 describe('Culoca HTML caching', () => {
-	it.each(['/', '/region'])('shares only the anonymous overview %s for a short time', async (path) => {
-		const { headers } = await documentResponse(path);
-		expect(headers.get('vercel-cdn-cache-control')).toContain('s-maxage=60');
-		expect(headers.get('cache-control')).toContain('max-age=0');
-		expect(headers.get('vary')).toContain('Cookie');
-		expect(headers.get('vary')).toContain('Authorization');
-	});
-
-	it.each(['/dashboard', '/checkout', '/foto', '/?code=test', '/region?search=test', '/region/de'])(
+	it.each(['/', '/region', '/dashboard', '/checkout', '/foto', '/?code=test', '/region?search=test', '/region/de'])(
 		'keeps %s private',
 		async (path) => {
 			const { headers } = await documentResponse(path);

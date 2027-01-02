@@ -48,9 +48,7 @@ export const GET: RequestHandler = async () => {
       { url: '/map-view', priority: '0.7', changefreq: 'daily' },
       { url: '/web', priority: '0.5', changefreq: 'monthly' },
       { url: '/web/license', priority: '0.55', changefreq: 'monthly' },
-      { url: '/web/widerruf', priority: '0.45', changefreq: 'monthly' },
-      { url: '/web/impressum', priority: '0.3', changefreq: 'yearly' },
-      { url: '/web/datenschutz', priority: '0.3', changefreq: 'yearly' }
+      { url: '/web/widerruf', priority: '0.45', changefreq: 'monthly' }
     ];
 
     // Entfernt: Keine Slug-Mappings mehr

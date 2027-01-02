@@ -71,17 +71,7 @@ export const handle: Handle = async ({ event, resolve }) => {
 		// HTML darf lokal gespeichert, muss aber vor Wiederverwendung validiert werden.
 		// `no-store` verhinderte bislang auch bedingte Requests mit dem von SvelteKit
 		// gelieferten ETag und zwang Crawler bei jedem Besuch zum Volltransfer.
-		// Nur diese beiden öffentlichen SSR-Seiten sind serverseitig sitzungsunabhängig.
-		const publicOverview = (path === '/' || path === '/region') &&
-			event.request.method === 'GET' && !event.isDataRequest && !event.locals.user && !event.url.search &&
-			!event.request.headers.has('authorization') && !event.request.headers.has('cookie') &&
-			response.status === 200 && !response.headers.has('set-cookie') &&
-			!response.headers.has('cache-control');
-		if (publicOverview) {
-			response.headers.set('Cache-Control', 'public, max-age=0, must-revalidate');
-			response.headers.set('Vercel-CDN-Cache-Control', 'public, s-maxage=60, stale-while-revalidate=60');
-			response.headers.append('Vary', 'Cookie, Authorization');
-		} else if (!response.headers.get('cache-control')?.includes('no-store')) {
+		if (!response.headers.get('cache-control')?.includes('no-store')) {
 			response.headers.set('Cache-Control', 'private, no-cache, must-revalidate');
 		}
 		response.headers.delete('Pragma');
