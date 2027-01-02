@@ -234,8 +234,12 @@ const ITEM_SELECT = `
   locality_name
 `;
 
+// Nur die gemeinsamen Typdefinitionen zwischenspeichern, keine Benutzer- oder Fotodaten.
+let typeCache: { expires: number; types: Map<number, Partial<ContentTypeDefinition>> } | undefined;
+
 async function getTypeMap(supabase: ReturnType<typeof createSupabaseServerClient>) {
-	const { data } = await supabase.from('types').select('*');
+	if (typeCache && typeCache.expires > Date.now()) return typeCache.types;
+	const { data, error: typeError } = await supabase.from('types').select('*');
 	const map = new Map<number, Partial<ContentTypeDefinition>>();
 
 	for (const row of data || []) {
@@ -248,6 +252,7 @@ async function getTypeMap(supabase: ReturnType<typeof createSupabaseServerClient
 		}
 	}
 
+	if (!typeError && data?.length) typeCache = { expires: Date.now() + 60_000, types: map };
 	return map;
 }
 
@@ -359,11 +364,13 @@ async function localPhotos(
 		.neq('id', item.group_root_item_id || item.id)
 		.order('created_at', { ascending: false })
 		.order('id');
-	const [local, district] = await Promise.all([
-		item.municipality_slug ? candidates().eq('municipality_slug', item.municipality_slug).limit(48) : null,
-		candidates().limit(32)
-	]);
-	return relatedPhotos(item, [...(local?.data || []), ...(district.data || [])]);
+	const signal = AbortSignal.timeout(1000);
+	const local = item.municipality_slug
+		? await candidates().eq('municipality_slug', item.municipality_slug).limit(32).abortSignal(signal)
+		: null;
+	if (local?.data?.length || signal.aborted) return relatedPhotos(item, local?.data ?? []);
+	const district = await candidates().limit(24).abortSignal(signal);
+	return relatedPhotos(item, district.data ?? []);
 }
 
 async function getSeoLinks(

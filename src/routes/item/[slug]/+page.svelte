@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { get } from 'svelte/store';
 	import { page } from '$app/stores';
 	import SiteNav from '$lib/SiteNav.svelte';
 	import SiteFooter from '$lib/SiteFooter.svelte';
@@ -195,7 +194,7 @@
 	let similarMotifsSeq = 0;
 	let similarMotifsStatus: 'idle' | 'loading' | 'ready' = 'idle';
 	let clientSimilarMotifs: any[] = [];
-	let prevSimilarMotifsWasFoto = false;
+
 	let lastSuccessfulSimilarMotifsSlug = '';
 	const TYPE_ICONS: Record<string, string> = {
 		foto: '📷',
@@ -366,20 +365,37 @@
 	$: similarMotifItems =
 		contentType?.slug === 'foto' ? clientSimilarMotifs : relatedContent?.sameKeyword || [];
 
-	$: if (browser && contentType?.slug) {
-		const isFoto = contentType.slug === 'foto';
-		if (prevSimilarMotifsWasFoto && !isFoto) {
-			similarMotifsSeq++;
-			clientSimilarMotifs = [];
-			similarMotifsStatus = 'idle';
-			lastSuccessfulSimilarMotifsSlug = '';
+	// Eigene Abfragen erst kurz vor dem jeweiligen Abschnitt starten.
+	function loadWhenNear(node: HTMLElement, slug: string, start: () => void) {
+		let observer: IntersectionObserver | undefined;
+		let current: string | undefined;
+		function update(next: string) {
+			if (next === current) return;
+			current = next;
+			observer?.disconnect();
+			if (!next) return;
+			if (typeof IntersectionObserver === 'undefined') return start();
+			observer = new IntersectionObserver((entries, active) => {
+				if (active !== observer || !entries.some(entry => entry.isIntersecting)) return;
+				active.disconnect();
+				start();
+			}, { rootMargin: '350px 0px' });
+			observer.observe(node);
 		}
-		prevSimilarMotifsWasFoto = isFoto;
+		update(slug);
+		return { update, destroy() { observer?.disconnect(); observer = undefined; } };
 	}
 
-	$: if (browser && contentType?.slug === 'foto' && image?.slug) {
-		void fetchSimilarMotifs(image.slug);
+	function observeNearby(node: HTMLElement, slug: string) {
+		return loadWhenNear(node, slug, () => void loadNearbyItems());
 	}
+	function observeFileSizes(node: HTMLElement, slug: string) {
+		return loadWhenNear(node, slug, () => void fetchFileSizes());
+	}
+	function observeMotifs(node: HTMLElement, slug: string) {
+		return loadWhenNear(node, slug, () => void fetchSimilarMotifs(image.slug));
+	}
+
 	$: similarMotifTotalPages = Math.max(
 		1,
 		Math.ceil(similarMotifItems.length / SIMILAR_MOTIFS_PAGE_SIZE)
@@ -705,10 +721,16 @@
 		updateFavicon();
 	}
 
-	// Load nearby items client-side to prevent Google from "stealing" nearby titles/descriptions
-	$: if (image && browser && image.slug) {
-		loadNearbyItems();
+	function resetPhotoExtras() {
+		nearbyRequestSeq++;
+		similarMotifsSeq++;
+		nearby = [];
+		clientSimilarMotifs = [];
+		similarMotifsStatus = 'idle';
+		lastSuccessfulSimilarMotifsSlug = '';
+		fileSizes = { size64: null, size512: null, size2048: null };
 	}
+	$: if (browser && itemSlug) resetPhotoExtras();
 
 	function isValidImageBackTarget(candidate: string | null | undefined): boolean {
 		if (!candidate) return false;
@@ -767,7 +789,7 @@
 			if (seq !== nearbyRequestSeq) return;
 			if (response.ok) {
 				const data = await response.json();
-				nearby = data.nearby || [];
+				if (seq === nearbyRequestSeq && image?.slug === slug) nearby = data.nearby || [];
 			}
 		} catch (error) {
 			if (seq === nearbyRequestSeq) {
@@ -786,11 +808,11 @@
 		try {
 			const r = await fetch(`/api/similar-motifs/${encodeURIComponent(slug)}`);
 			if (seq !== similarMotifsSeq) return;
-			if (get(page).params.slug !== forSlug) return;
+			if (image?.slug !== forSlug) return;
 			if (r.ok) {
 				const j = await r.json();
 				if (seq !== similarMotifsSeq) return;
-				if (get(page).params.slug !== forSlug) return;
+				if (image?.slug !== forSlug) return;
 				clientSimilarMotifs = Array.isArray(j.items) ? j.items : [];
 				lastSuccessfulSimilarMotifsSlug = forSlug;
 			} else {
@@ -798,11 +820,11 @@
 			}
 		} catch {
 			if (seq !== similarMotifsSeq) return;
-			if (get(page).params.slug !== forSlug) return;
+			if (image?.slug !== forSlug) return;
 			clientSimilarMotifs = [];
 		} finally {
 			if (seq !== similarMotifsSeq) return;
-			if (get(page).params.slug !== forSlug) return;
+			if (image?.slug !== forSlug) return;
 			similarMotifsStatus = 'ready';
 		}
 	}
@@ -817,7 +839,7 @@
 		const oldFavicons = document.querySelectorAll('link[rel="icon"]');
 		oldFavicons.forEach((link) => link.remove());
 
-		// Erstelle neuen Favicon-Link mit Cache-Buster
+		// Versionskennung nur bei Änderungen wechseln.
 		const faviconLink = document.createElement('link');
 		faviconLink.rel = 'icon';
 		faviconLink.type = 'image/jpeg';
@@ -830,9 +852,7 @@
 		}
 
 		if (faviconUrl) {
-			// Füge Cache-Buster hinzu
-			const timestamp = Date.now();
-			faviconLink.href = `${faviconUrl}?t=${timestamp}`;
+			faviconLink.href = appendVersionParam(faviconUrl, image) || faviconUrl;
 			document.head.appendChild(faviconLink);
 		}
 	}
@@ -3271,6 +3291,7 @@
 	async function fetchFileSizes() {
 		if (!image || !browser) return;
 
+		const slug = image.slug;
 		const [size64, size512, size2048] = await Promise.all([
 			fetchRemoteFileSize(buildPublicStorageUrl('images-64', image.path_64)),
 			fetchRemoteFileSize(
@@ -3281,12 +3302,7 @@
 			)
 		]);
 
-		fileSizes = { size64, size512, size2048 };
-	}
-
-	$: if (image && browser) {
-		fileSizes = { size64: null, size512: null, size2048: null };
-		setTimeout(fetchFileSizes, 1000);
+		if (image?.slug === slug) fileSizes = { size64, size512, size2048 };
 	}
 
 	async function rerenderImageVariants() {
@@ -4452,7 +4468,7 @@
 			</section>
 			</div>
 			{#if shouldShowNearbyGallery}
-				<div class="radius-control">
+				<div class="radius-control" use:observeNearby={itemSlug}>
 					<div class="radius-value" class:limit-reached={isAtItemLimit}>
 						{formatRadius(radius)}
 						{#if filteredNearby.length > 0}
@@ -4521,7 +4537,7 @@
 				<PhotoLinks photos={data.relatedContent?.samePlace} heading="Weitere Fotos aus der Umgebung"
 					origin={canonicalPath} showPlace />
 			{/if}
-			<div class="meta-section single-exif">
+			<div class="meta-section single-exif" use:observeFileSizes={itemSlug}>
 				<!-- Column 1: Keywords -->
 				<div class="keywords-column">
 					<button
@@ -5073,6 +5089,9 @@
 					}
 				}}
 			/>
+			{#if contentType?.slug === 'foto'}
+				<div aria-hidden="true" use:observeMotifs={itemSlug}></div>
+			{/if}
 			{#if contentType?.slug === 'foto' && (similarMotifsStatus === 'loading' || similarMotifItems.length > 0)}
 				<section class="similar-motifs-panel" data-nosnippet>
 					<div class="similar-motifs-head">

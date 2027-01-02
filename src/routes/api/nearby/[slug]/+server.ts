@@ -26,7 +26,8 @@ export async function GET({ params }: any) {
     // Get the main image first
     const { data: image, error: imageError } = await supabase
       .from('items')
-      .select('*')
+      .select('id, lat, lon, title')
+      .or('admin_hidden.eq.false,admin_hidden.is.null')
       .eq('slug', slug)
       .or('is_private.eq.false,is_private.is.null')
       .single();
