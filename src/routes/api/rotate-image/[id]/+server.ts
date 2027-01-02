@@ -112,7 +112,7 @@ export const POST: RequestHandler = async ({ params, request }) => {
     if (successCount > 0) {
       const { data: current } = await supabase.from('items')
         .update({ updated_at: new Date().toISOString() }).eq('id', image.id)
-        .select('id,path_64,path_512,path_2048,is_private,admin_hidden,updated_at,created_at').maybeSingle();
+        .select('id,type_id,path_64,path_512,path_2048,is_private,admin_hidden,updated_at,created_at').maybeSingle();
       if (current) await mirrorPictures(current, rotated);
       return json({ 
         success: true, 

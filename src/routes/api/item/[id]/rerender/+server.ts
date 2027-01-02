@@ -335,6 +335,7 @@ export async function POST({ params, request }: any) {
     const imageMeta = await sharp(originalBuffer).rotate().metadata();
 
     const updatePayload: Record<string, unknown> = {
+      updated_at: new Date().toISOString(),
       path_2048: path2048,
       path_512: path512,
       path_64: path64,

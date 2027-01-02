@@ -22,7 +22,7 @@ export const GET = async ({ params }) => {
     console.log('🔍 Querying database for slug:', slug);
     const { data: item, error: dbError } = await supabase
       .from('items')
-      .select('id, path_64, path_512, title, original_name, is_private, admin_hidden, updated_at, created_at')
+      .select('id, type_id, path_64, path_512, title, original_name, is_private, admin_hidden, updated_at, created_at')
       .eq('slug', slug)
       .single();
 
@@ -60,14 +60,13 @@ export const GET = async ({ params }) => {
     const imageUrl = `${baseUrl}/${bucket}/${imagePath}`;
     console.log('🔍 Generated image URL:', imageUrl);
 
-    // 4. Hole das Bild von Supabase
-    console.log('🔍 Fetching image from Supabase...');
+    // 4. Private Kopie mit Rückfall auf Supabase
     const response = await readPicture(item, item.path_64 ? 64 : 512) ?? await fetch(imageUrl);
     
-    console.log('🔍 Supabase response:', { status: response.status, ok: response.ok, headers: Object.fromEntries(response.headers.entries()) });
+    console.log('🔍 Image response:', { status: response.status, ok: response.ok, headers: Object.fromEntries(response.headers.entries()) });
     
     if (!response.ok) {
-      console.log('🔍 Failed to fetch image from Supabase');
+      console.log('🔍 Failed to fetch image');
       return new Response(null, {
         status: 404,
         headers: {
@@ -84,11 +83,11 @@ export const GET = async ({ params }) => {
     return new Response(imageBuffer, {
       status: 200,
       headers: {
-        'Content-Type': 'image/jpeg',
+        'Content-Type': response.headers.get('content-type') || 'image/jpeg',
         'Cache-Control': 'public, max-age=3600, s-maxage=86400',
         'Content-Disposition': 'inline',
         'Access-Control-Allow-Origin': '*',
-        'X-Favicon-Source': `Item: ${item.title || item.original_name || item.id} (${bucket})`
+        'X-Favicon-Source': `Item: ${item.id} (${bucket})`
       }
     });
 

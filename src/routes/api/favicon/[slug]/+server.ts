@@ -22,7 +22,7 @@ export const GET = async ({ params }) => {
     // 1. Hole das Item aus der DB
     const { data: item, error: dbError } = await supabase
       .from('items')
-      .select('id, path_512, title, original_name, is_private, admin_hidden, updated_at, created_at')
+      .select('id, type_id, path_512, title, original_name, is_private, admin_hidden, updated_at, created_at')
       .eq('slug', slug)
       .single();
 
@@ -53,7 +53,7 @@ export const GET = async ({ params }) => {
     const baseUrl = 'https://caskhmcbvtevdwsolvwk.supabase.co/storage/v1/object/public';
     const imageUrl = `${baseUrl}/images-512/${item.path_512}`;
 
-    // 4. Hole das Bild von Supabase
+    // 4. Private Kopie mit Rückfall auf Supabase
     const response = await readPicture(item, 512) ?? await fetch(imageUrl);
     
     if (!response.ok) {
@@ -113,18 +113,16 @@ export const GET = async ({ params }) => {
         throw new Error('Empty image buffer');
       }
       
-      // Fallback: Original JPEG zurückgeben mit proper headers
-      const response = new Response(imageBuffer, {
+      // Originalformat beibehalten, falls die PNG-Konvertierung fehlschlägt.
+      return new Response(imageBuffer, {
         status: 200,
         headers: {
-          'Content-Type': 'image/jpeg',
+          'Content-Type': response.headers.get('content-type') || 'image/jpeg',
           'Cache-Control': 'public, max-age=3600, s-maxage=86400',
           'Content-Disposition': 'inline',
           'Access-Control-Allow-Origin': '*'
         }
       });
-      
-      return response;
     }
 
   } catch (err) {

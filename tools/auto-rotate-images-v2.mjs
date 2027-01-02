@@ -168,6 +168,10 @@ async function autoRotateImages(targetItemId = null) {
         }
         
         if (sizeRotated > 0) {
+          // A changed source must no longer select the previous private mirror revision.
+          const { error: revisionError } = await supabase.from('items')
+            .update({updated_at: new Date().toISOString()}).eq('id', item.id);
+          if (revisionError) throw revisionError;
           console.log(`✅ Successfully rotated ${sizeRotated} sizes for ${item.id}`);
           rotated++;
         }

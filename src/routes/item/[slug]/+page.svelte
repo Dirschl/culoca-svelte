@@ -848,7 +848,7 @@
 		if (image.path_64) {
 			faviconUrl = `https://culoca.com/images/embed/images-64/${encodeURIComponent(image.path_64)}`;
 		} else if (image.path_512) {
-			faviconUrl = `https://caskhmcbvtevdwsolvwk.supabase.co/storage/v1/object/public/images-512/${image.path_512}`;
+			faviconUrl = `https://culoca.com/images/embed/images-512/${encodeURIComponent(image.path_512)}`;
 		}
 
 		if (faviconUrl) {
@@ -3293,7 +3293,7 @@
 
 		const slug = image.slug;
 		const [size64, size512, size2048] = await Promise.all([
-			fetchRemoteFileSize(buildPublicStorageUrl('images-64', image.path_64)),
+			fetchRemoteFileSize(image.path_64 ? `/images/embed/images-64/${encodeURIComponent(image.path_64)}` : null),
 			fetchRemoteFileSize(
 				buildSeoSizedImageUrl('512') || buildPublicStorageUrl('images-512', image.path_512)
 			),

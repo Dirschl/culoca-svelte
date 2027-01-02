@@ -78,8 +78,8 @@
       }
     });
     // Aktuelles Bild Marker
-    const baseUrl = 'https://caskhmcbvtevdwsolvwk.supabase.co/storage/v1/object/public';
-    const thumbnailUrl = image.path_64 ? `${baseUrl}/images-64/${image.path_64}` : `${baseUrl}/images-512/${image.path_512}`;
+    const baseUrl = '/images/embed';
+    const thumbnailUrl = image.path_64 ? `${baseUrl}/images-64/${encodeURIComponent(image.path_64)}` : `${baseUrl}/images-512/${encodeURIComponent(image.path_512)}`;
     const currentImageIcon = L.divIcon({
       className: 'custom-marker current-image',
       html: `<img src="${thumbnailUrl}" alt="${image.title || 'Bild'}" style="width: 48px; height: 48px; border-radius: 50%; border: 3px solid #ee7221; box-shadow: 0 2px 8px rgba(0,0,0,0.3); object-fit: cover;" title="Aktuelles Bild">`,
@@ -385,7 +385,7 @@
         {#if image?.path_64}
           <div class="map-picker-thumbnail">
             <img 
-              src="https://caskhmcbvtevdwsolvwk.supabase.co/storage/v1/object/public/images-64/{image.path_64}" 
+              src="/images/embed/images-64/{encodeURIComponent(image.path_64)}"
               alt={image.title || 'Bild'} 
               title="{image.title || image.original_name || 'Bild'}"
             />

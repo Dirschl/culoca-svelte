@@ -174,7 +174,7 @@ export async function respondPublicImage(
 		const { data: rows, error: dbError } = await dbForPublicImages
 			.from('items')
 			.select(
-				'id, slug, path_2048, path_512, admin_hidden, is_private, created_at, updated_at'
+				'id, type_id, slug, path_2048, path_512, admin_hidden, is_private, created_at, updated_at'
 			)
 			.eq('slug', actualSlug)
 			.limit(1);
@@ -284,6 +284,11 @@ export async function respondPublicImage(
 			'X-Robots-Tag': xRobotsTag,
 			'X-Content-Type-Options': 'nosniff'
 		});
+
+		const length = imageResponse.headers.get('content-length');
+		if (length && /^[1-9]\d*$/.test(length) && !imageResponse.headers.has('content-encoding')) {
+			headers.set('Content-Length', length);
+		}
 
 		// Den ersten Bildblock sofort weitergeben, auch bei leerem CDN-Cache.
 		return new Response(imageResponse.body, {
