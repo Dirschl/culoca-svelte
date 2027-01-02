@@ -1,3 +1,4 @@
+import { relatedPhotos } from '$lib/seo/photos';
 import { error } from '@sveltejs/kit';
 import {
 	buildGeoHubPath,
@@ -334,6 +335,33 @@ async function getGroupItems(
 	return data ?? [];
 }
 
+async function localPhotos(
+	supabase: ReturnType<typeof createSupabaseServerClient>,
+	item: ItemRecord
+) {
+	if (!item.type_id || !item.country_slug || !item.district_slug) return [];
+	const { country_slug, district_slug } = item;
+	const candidates = () => supabase.from('items')
+		.select('id, slug, canonical_path, title, path_512, keywords, municipality_name, municipality_slug, district_slug, country_slug')
+		.eq('type_id', item.type_id)
+		.eq('country_slug', country_slug)
+		.eq('district_slug', district_slug)
+		.eq('admin_hidden', false)
+		.or('is_private.eq.false,is_private.is.null')
+		.or('show_in_main_feed.eq.true,show_in_main_feed.is.null')
+		.is('group_root_item_id', null)
+		.not('slug', 'is', null)
+		.not('path_512', 'is', null)
+		.neq('id', item.group_root_item_id || item.id)
+		.order('created_at', { ascending: false })
+		.order('id');
+	const [local, district] = await Promise.all([
+		item.municipality_slug ? candidates().eq('municipality_slug', item.municipality_slug).limit(48) : null,
+		candidates().limit(32)
+	]);
+	return relatedPhotos(item, [...(local?.data || []), ...(district.data || [])]);
+}
+
 async function getSeoLinks(
 	supabase: ReturnType<typeof createSupabaseServerClient>,
 	item: ItemRecord,
@@ -350,6 +378,8 @@ async function getSeoLinks(
 		supabase
 			.from('items')
 			.select(baseSelect)
+			.eq('admin_hidden', false)
+			.or('show_in_main_feed.eq.true,show_in_main_feed.is.null')
 			.not('slug', 'is', null)
 			.not('path_512', 'is', null)
 			.or('is_private.eq.false,is_private.is.null')
@@ -360,6 +390,8 @@ async function getSeoLinks(
 		supabase
 			.from('items')
 			.select(baseSelect)
+			.eq('admin_hidden', false)
+			.or('show_in_main_feed.eq.true,show_in_main_feed.is.null')
 			.not('slug', 'is', null)
 			.not('path_512', 'is', null)
 			.or('is_private.eq.false,is_private.is.null')
@@ -513,13 +545,14 @@ async function getRelatedItems(item: ItemRecord) {
 		sameType: [],
 		sameCreator: [],
 		sameKeyword: [],
-		samePlace: [],
 		keywordLinks: getKeywordHubLinks(item.keywords || []),
 		placeLabel,
 		placePath:
 			item.country_slug && item.district_slug && item.municipality_slug
 				? buildGeoHubPath({
 						countrySlug: item.country_slug,
+						stateSlug: item.state_slug,
+						regionSlug: item.region_slug,
 						districtSlug: item.district_slug,
 						municipalitySlug: item.municipality_slug
 					})
@@ -589,10 +622,11 @@ export async function loadContentPage(args: {
 	}
 
 	const ownerProfileId = item.profile_id ?? item.user_id ?? null;
-	const [profileData, groupItems, seoLinks] = await Promise.all([
+	const [profileData, groupItems, seoLinks, localPhotoLinks] = await Promise.all([
 		getProfile(supabase, ownerProfileId),
 		getGroupItems(supabase, rootItem),
-		getSeoLinks(supabase, item, typeMap)
+		getSeoLinks(supabase, item, typeMap),
+		type?.slug === 'foto' ? localPhotos(supabase, item) : []
 	]);
 
 	const countryNameResolved = resolveCountryNameForPayload(item);
@@ -706,7 +740,7 @@ export async function loadContentPage(args: {
 			sameType: related.sameType,
 			sameCreator: related.sameCreator,
 			sameKeyword: related.sameKeyword,
-			samePlace: related.samePlace
+			samePlace: localPhotoLinks
 		}
 	};
 }

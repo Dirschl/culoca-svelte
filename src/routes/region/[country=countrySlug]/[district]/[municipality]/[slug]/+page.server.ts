@@ -19,24 +19,27 @@ export const load = async ({
 }) => {
   depends('app:item');
 
+  const page = Math.max(1, Number.parseInt(url.searchParams.get('seite') || '1', 10) || 1);
   const hubSearch = (url.searchParams.get('suche') || '').trim();
 
   try {
     const hub = await loadGeoHubBySegments(
       params.country,
       [params.district, params.municipality, params.slug],
-      1,
+      page,
       PAGE_SIZE,
       hubSearch
     );
-    const data = buildGeoHubPageData(hub, 1, PAGE_SIZE, hubSearch);
+    const data = buildGeoHubPageData(hub, page, PAGE_SIZE, hubSearch);
 
     return {
       ...data,
       countryOptions: [],
       seoPolicy: getHubSeoPolicy({
         basePath: data.hubPath,
-        page: 1,
+        page: data.page,
+        indexPagination: data.hasItemFeed,
+        searchParams: url.searchParams,
         hasSearch: !!hubSearch
       })
     };

@@ -1,6 +1,6 @@
 import type { PageServerLoad } from './$types';
 import { createClient } from '@supabase/supabase-js';
-import { error } from '@sveltejs/kit';
+import { error, redirect } from '@sveltejs/kit';
 import { DEFAULT_CONTENT_TYPE_BY_SLUG } from '$lib/content/types';
 import { getHubSeoPolicy } from '$lib/seo/policy';
 import { getPublicItemHref } from '$lib/content/routing';
@@ -82,7 +82,16 @@ export const load: PageServerLoad = async ({ params, url }) => {
     throw error(404, 'Typ nicht gefunden');
   }
 
-  const page = Math.max(1, parseInt(url.searchParams.get('seite') || '1'));
+  const rawPage = url.searchParams.get('seite');
+  const page = rawPage === null ? 1 : Number(rawPage);
+  if (!Number.isSafeInteger(page) || page < 1 || page > 1_000_000 ||
+      (rawPage !== null && !/^\d+$/.test(rawPage))) throw error(404, 'Seite nicht gefunden');
+  if (rawPage !== null && (page === 1 || rawPage !== String(page) || url.searchParams.getAll('seite').length > 1)) {
+    const params = new URLSearchParams(url.searchParams);
+    if (page === 1) params.delete('seite');
+    else params.set('seite', String(page));
+    throw redirect(301, url.pathname + (params.toString() ? '?' + params : ''));
+  }
   const search = (url.searchParams.get('suche') || '').trim();
 
   const supabaseUrl = (
@@ -106,28 +115,7 @@ export const load: PageServerLoad = async ({ params, url }) => {
   const buildBaseQuery = () => {
     let query = supabase
       .from('items')
-      .select('id, slug, title, description, caption, canonical_path, country_slug, state_slug, region_slug, district_slug, municipality_slug, country_name, state_name, region_name, district_name, municipality_name, locality_name, path_512, path_2048, width, height, created_at, starts_at, ends_at, external_url, lat, lon, original_name')
-      .eq('type_id', typeDef.id)
-      .eq('is_private', false)
-      .eq('admin_hidden', false)
-      .is('group_root_item_id', null)
-      .not('slug', 'is', null);
-    if (search) {
-      query = applyMultiWordSearch(query, search, {
-        includeKeywordsAndOriginalName: typeDef.slug === 'foto'
-      });
-    }
-    return query;
-  };
-
-  /**
-   * Ohne Suche: geschätzte Gesamtanzahl (PostgREST `count=estimated`, reltuples — sehr schnell).
-   * Vermeidet `count=exact` über tausende Zeilen, was Typ-Hubs spürbar verlangsamt.
-   */
-  const buildHubTotalCountQuery = () => {
-    let query = supabase
-      .from('items')
-      .select('id', { count: 'estimated', head: true })
+      .select('id, slug, title, description, caption, canonical_path, country_slug, state_slug, region_slug, district_slug, municipality_slug, country_name, state_name, region_name, district_name, municipality_name, locality_name, path_512, path_2048, width, height, created_at, starts_at, ends_at, external_url, lat, lon, original_name', search ? {} : { count: 'exact' })
       .eq('type_id', typeDef.id)
       .eq('is_private', false)
       .eq('admin_hidden', false)
@@ -149,6 +137,7 @@ export const load: PageServerLoad = async ({ params, url }) => {
     while (true) {
       const dataResult = await buildBaseQuery()
         .order('created_at', { ascending: false })
+        .order('id')
         .range(from, from + FETCH_SIZE - 1);
 
       if (dataResult.error) {
@@ -166,14 +155,14 @@ export const load: PageServerLoad = async ({ params, url }) => {
     totalCount = rows.length;
     rows = rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
   } else {
-    const [countResult, dataResult] = await Promise.all([
-      buildHubTotalCountQuery(),
-      buildBaseQuery()
-        .order('created_at', { ascending: false })
-        .range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1)
-    ]);
-
-    totalCount = Math.max(0, countResult.count ?? 0);
+    const dataResult = await buildBaseQuery()
+      .order('created_at', { ascending: false })
+      .order('id')
+      .range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1);
+    if (dataResult.error?.code === 'PGRST103') throw error(404, 'Seite nicht gefunden');
+    if (dataResult.error) throw error(500, dataResult.error.message);
+    totalCount = dataResult.count ?? 0;
+    if (page > 1 && !dataResult.data?.length) throw error(404, 'Seite nicht gefunden');
     rows = dataResult.data || [];
   }
 
@@ -221,6 +210,8 @@ export const load: PageServerLoad = async ({ params, url }) => {
   const seoPolicy = getHubSeoPolicy({
     basePath: `/${typeDef.slug}`,
     page,
+    searchParams: url.searchParams,
+    indexPagination: typeDef.slug === 'foto',
     hasSearch: !!search
   });
 

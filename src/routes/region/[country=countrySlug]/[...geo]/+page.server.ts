@@ -23,7 +23,7 @@ export const load = async ({
 }) => {
   depends('app:item');
 
-  const page = Math.max(1, Number.parseInt(url.searchParams.get('seite') || '1', 10));
+  const page = Math.max(1, Number.parseInt(url.searchParams.get('seite') || '1', 10) || 1);
   const hubSearch = (url.searchParams.get('suche') || '').trim();
   const segments = (params.geo || '')
     .split('/')
@@ -40,6 +40,8 @@ export const load = async ({
       seoPolicy: getHubSeoPolicy({
         basePath: data.hubPath,
         page: data.page,
+        indexPagination: data.hasItemFeed,
+        searchParams: url.searchParams,
         hasSearch: !!hubSearch
       })
     };

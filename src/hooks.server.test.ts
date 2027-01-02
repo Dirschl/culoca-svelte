@@ -40,3 +40,27 @@ describe('Culoca HTML caching', () => {
 		expect(responses.at(-1)?.headers.get('cache-control')).toContain('no-store');
 	});
 });
+
+it.each([
+  ['/osterreich/braunau-am-inn/st-radegund/kapelle?bild=2', '/at/braunau/st-radegund/kapelle?bild=2'],
+  ['/region/at/oberoesterreich/innviertel/braunau-am-inn', '/region/at/oberoesterreich/innviertel/braunau']
+])('redirects legacy Austrian URLs once (%s)', async (before, after) => {
+  const response = await documentResponse(before);
+  expect(response.status).toBe(301);
+  expect(response.headers.get('location')).toBe('https://culoca.com' + after);
+});
+
+it.each([
+  ['/de/passau/passau/dom?bild=2', '/de/passau/dom?bild=2'],
+  ['/de/berlin/berlin/tor/download', '/de/berlin/tor/download'],
+  ['/de/altoetting/altoetting/brunnen', '/de/altoetting/brunnen']
+])('redirects repeated place names once (%s)', async (before, after) => {
+  const response = await documentResponse(before);
+  expect(response.status).toBe(301);
+  expect(response.headers.get('location')).toBe('https://culoca.com' + after);
+  expect((await documentResponse(after)).status).toBe(200);
+});
+
+it('preserves different spellings in existing addresses', async () => {
+  expect((await documentResponse('/de/altoetting/altotting/kapelle')).status).toBe(200);
+});

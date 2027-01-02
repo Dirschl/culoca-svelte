@@ -1021,7 +1021,7 @@
 
 <svelte:head>
   <title>Culoca: Fotos, Orte, Themen und lokale Inhalte</title>
-  <meta name="description" content={trimText('Culoca verbindet Fotos, Orte, Themen und lokale Inhalte in indexierbaren Hubs. Entdecke Bilder, Events, Firmen und Detailseiten mit klarer interner Verlinkung.')} />
+  <meta name="description" content={trimText('Entdecke Orte in Deutschland und Österreich auf Fotos aus der Region. Finde Sehenswürdigkeiten, Landschaften und Veranstaltungen in deiner Nähe.')} />
   <meta name="keywords" content="GPS, Fotos, Events, Firmen, Galerie, lokale Suche, Culoca, Standort, Entdecken" />
   <link rel="canonical" href="https://culoca.com/" />
   <meta name="robots" content="index, follow" />
@@ -1029,7 +1029,7 @@
   <meta property="og:locale" content="de_DE" />
   <meta property="og:type" content="website" />
   <meta property="og:title" content="Culoca: Fotos, Orte, Themen und lokale Inhalte" />
-  <meta property="og:description" content="Indexierbare Hubs für Fotos, Orte, Schlagworte, Events und Fotografen auf Culoca." />
+  <meta property="og:description" content="Entdecke Städte, Landschaften und Sehenswürdigkeiten in Deutschland und Österreich auf Fotos aus der Region." />
   <meta property="og:url" content="https://culoca.com/" />
   <meta property="og:site_name" content="Culoca" />
   <meta property="og:image" content={DEFAULT_OG_IMAGE} />

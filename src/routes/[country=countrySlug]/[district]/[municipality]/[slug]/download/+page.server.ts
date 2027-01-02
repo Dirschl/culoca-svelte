@@ -1,4 +1,4 @@
-import { error } from '@sveltejs/kit';
+import { error, redirect } from '@sveltejs/kit';
 import { loadContentPage } from '$lib/content/server';
 
 export const load = async ({
@@ -22,5 +22,8 @@ export const load = async ({
     throw error(404, 'Item nicht gefunden');
   }
 
+  if (result.canonicalPath && result.canonicalPath + '/download' !== url.pathname) {
+    throw redirect(301, result.canonicalPath + '/download' + url.search);
+  }
   return result;
 };

@@ -2,6 +2,7 @@
   import { onDestroy, onMount } from 'svelte';
   import { browser } from '$app/environment';
   import type { PageData } from './$types';
+  import { listingPages } from '$lib/seo/policy';
   import SiteNav from '$lib/SiteNav.svelte';
   import SiteFooter from '$lib/SiteFooter.svelte';
   import { supabase } from '$lib/supabaseClient';
@@ -68,8 +69,12 @@
     : `${data.typeDef.name}: Inhalte, Motive und Übersichten | Culoca`;
   $: metaDesc = trimText(
     data.search
-      ? `${data.typeDef.name} Suche auf Culoca für "${data.search}". Suchergebnisse bleiben crawlbar verlinkt, werden aber nicht indexiert.`
-      : `Alle ${data.typeDef.name}-Einträge auf Culoca. ${data.typeDef.description}. ${data.totalCount} Einträge verfügbar.`
+      ? 'Suchergebnisse für „' + data.search + '“ auf Culoca.'
+      : isFotoType && data.items.length
+        ? 'Fotos auf Culoca, Seite ' + data.page + ' von ' + data.totalPages + '. ' +
+          [...new Set(data.items.map((item: FotoListItem) => item.title?.split(',')[0].trim()).filter(Boolean))]
+            .slice(0, 3).join(' · ')
+        : data.typeDef.description + ' auf Culoca. ' + data.totalCount + ' Einträge.'
   );
   let clientItems: FotoListItem[] | null = null;
   let clientTotalCount: number | null = null;
@@ -121,6 +126,7 @@
   $: displayedTotalCount = (useGpsApi ? clientTotalCount : null) ?? data.totalCount;
   $: displayedTotalPages = Math.max(1, Math.ceil(displayedTotalCount / data.pageSize));
   $: hasDistanceData = displayedItems.some((item: any) => item?.distance !== undefined && item?.distance !== null);
+  $: pageLinks = listingPages(effectivePage, displayedTotalPages);
   $: currentListPath = pageUrl(effectivePage);
   $: canonicalUrl = absoluteUrl(data.seoPolicy.canonicalPath);
   $: typeHubJsonLd = {
@@ -869,26 +875,25 @@
                 {/if}
               {/if}
 
-              {#each Array.from({length: displayedTotalPages}, (_, i) => i + 1) as p}
-                {#if p === 1 || p === displayedTotalPages || (p >= effectivePage - 2 && p <= effectivePage + 2)}
-                  {#if useGpsApi}
-                    <button
-                      type="button"
-                      class="pg-link"
-                      class:pg-active={p === effectivePage}
-                      aria-current={p === effectivePage ? 'page' : undefined}
-                      on:click={() => goToPage(p)}
-                    >{p}</button>
-                  {:else}
-                    <a
-                      href={pageUrl(p)}
-                      class="pg-link"
-                      class:pg-active={p === effectivePage}
-                      aria-current={p === effectivePage ? 'page' : undefined}
-                    >{p}</a>
-                  {/if}
-                {:else if p === effectivePage - 3 || p === effectivePage + 3}
-                  <span class="pg-dots" aria-hidden="true">...</span>
+              {#each pageLinks as p, i}
+                {#if i && p - pageLinks[i - 1] > 1}
+                  <span class="pg-dots" aria-hidden="true">…</span>
+                {/if}
+                {#if useGpsApi}
+                  <button
+                    type="button"
+                    class="pg-link"
+                    class:pg-active={p === effectivePage}
+                    aria-current={p === effectivePage ? 'page' : undefined}
+                    on:click={() => goToPage(p)}
+                  >{p}</button>
+                {:else}
+                  <a
+                    href={pageUrl(p)}
+                    class="pg-link"
+                    class:pg-active={p === effectivePage}
+                    aria-current={p === effectivePage ? 'page' : undefined}
+                  >{p}</a>
                 {/if}
               {/each}
 

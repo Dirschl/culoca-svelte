@@ -6,7 +6,7 @@ import { getHubSeoPolicy } from '$lib/seo/policy';
 const PAGE_SIZE = 24;
 
 export const load = async ({ params, url }: { params: { country: string; district: string }; url: URL }) => {
-  const page = Math.max(1, Number.parseInt(url.searchParams.get('seite') || '1', 10));
+  const page = Math.max(1, Number.parseInt(url.searchParams.get('seite') || '1', 10) || 1);
   const hubSearch = (url.searchParams.get('suche') || '').trim();
 
   try {
@@ -19,6 +19,8 @@ export const load = async ({ params, url }: { params: { country: string; distric
       seoPolicy: getHubSeoPolicy({
         basePath: data.hubPath,
         page: data.page,
+        indexPagination: data.hasItemFeed,
+        searchParams: url.searchParams,
         hasSearch: !!hubSearch
       })
     };
@@ -49,6 +51,8 @@ export const load = async ({ params, url }: { params: { country: string; distric
     seoPolicy: getHubSeoPolicy({
       basePath: data.hubPath,
       page: data.page,
+      indexPagination: data.hasItemFeed,
+      searchParams: url.searchParams,
       hasSearch: !!hubSearch
     })
   };

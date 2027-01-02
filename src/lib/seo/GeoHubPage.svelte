@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount, onDestroy } from 'svelte';
 	import { browser } from '$app/environment';
+	import PhotoLinks from './PhotoLinks.svelte';
 	import SiteNav from '$lib/SiteNav.svelte';
 	import SiteFooter from '$lib/SiteFooter.svelte';
 	import { getSeoImageUrl } from '$lib/utils/seoImageUrl';
@@ -41,8 +42,8 @@
 
 	export let data: any;
 
-	const canonicalUrl = absoluteUrl(data.seoPolicy.canonicalPath);
-	const pageTitle =
+	$: canonicalUrl = absoluteUrl(data.seoPolicy.canonicalPath);
+	$: pageTitle =
 		data.seoTitle ||
 		(data.page > 1
 			? `${data.hubDisplayTitle ?? data.hubLabel}: Seite ${data.page} | Culoca`
@@ -55,11 +56,11 @@
 					pageName: data.hubDisplayTitle ?? data.hubLabel
 				})
 			: null;
-	const metaDescription = trimText(
+	$: metaDescription = trimText(
 		data.metaDescription ||
 			`Entdecke ${data.totalCount} öffentliche Inhalte zu ${data.hubLabel} auf Culoca. Ortsbezogene Hub-Seite mit Bildern, Themen und Detailseiten.`
 	);
-	const geoPlaceGraph = buildGeoPlaceGraph({
+	$: geoPlaceGraph = buildGeoPlaceGraph({
 		currentPath: data.hubPath,
 		currentName: data.hubLabel,
 		countryName: data.countryName,
@@ -73,8 +74,8 @@
 		municipalityName: data.municipalityName,
 		municipalityPath: data.municipalityPath
 	});
-	const hubCollectionJsonLd = buildGeoCollectionPageJsonLd({
-		path: data.hubPath,
+	$: hubCollectionJsonLd = buildGeoCollectionPageJsonLd({
+		path: data.seoPolicy.canonicalPath,
 		name: pageTitle,
 		description: metaDescription,
 		breadcrumbPath: data.hubPath,
@@ -106,7 +107,7 @@
 		return trimText(text || '', maxLength);
 	}
 
-	const geoTrail = (data.breadcrumbs || []).filter((crumb: { path: string }) => crumb.path !== '/');
+	$: geoTrail = (data.breadcrumbs || []).filter((crumb: { path: string }) => crumb.path !== '/');
 
 	let currentGpsPosition: { lat: number; lon: number } | null = browser
 		? getStoredGpsPosition()
@@ -296,7 +297,8 @@
 	<meta property="og:title" content={pageTitle} />
 	<meta property="og:description" content={metaDescription} />
 	<meta property="og:url" content={canonicalUrl} />
-	<meta property="og:image" content={DEFAULT_OG_IMAGE} />
+	<meta property="og:image" content={data.landmarks?.length
+		? getSeoImageUrl(data.landmarks[0].slug, data.landmarks[0].thumbnail, '512') : DEFAULT_OG_IMAGE} />
 	<meta name="twitter:card" content="summary_large_image" />
 
 	{#if data.page > 1}
@@ -315,7 +317,7 @@
 			...geoPlaceGraph.nodes,
 			...(countryPhotoSearchJsonLd ? [countryPhotoSearchJsonLd] : [])
 		]
-	})}</script>`}
+	}).replace(/</g, '\\u003c')}</script>`}
 </svelte:head>
 
 <div class="page">
@@ -344,19 +346,7 @@
 						<p class="hub-meta" aria-label={`${data.visibleCount.toLocaleString('de-DE')} Inhalte`}>
 							{data.visibleCount.toLocaleString('de-DE')}
 						</p>
-						<p class="hub-intro">
-							{#if data.page > 1}
-								{#if data.currentLevelKey === 'country'}
-									Seite {data.page} mit weiteren Fotos aus {data.countryName}. Die erste Seite ist
-									der zentrale Einstieg für Nutzer und Suchmaschinen.
-								{:else}
-									Seite {data.page} erweitert diesen Orts-Hub mit weiteren Inhalten. Die erste Seite
-									bleibt der kanonische Einstieg.
-								{/if}
-							{:else}
-								{data.intro}
-							{/if}
-						</p>
+						<p class="hub-intro">{data.intro}</p>
 
 						{#if data.hasItemFeed}
 							<form
@@ -399,11 +389,20 @@
 					</div>
 				{/if}
 
+				{#if data.landmarks?.length && (data.totalCount > 1 || data.geoChildren?.length)}
+					<PhotoLinks photos={data.landmarks} heading={data.geoChildren?.length ? 'Sehenswürdigkeiten der Region' : 'Sehenswürdigkeiten in ' + data.hubLabel}
+						origin={data.hubPath} showPlace={!!data.geoChildren?.length} />
+				{/if}
+
+				{#if data.townPhotos?.length}
+					<PhotoLinks photos={data.townPhotos} heading={'Fotos aus ' + data.hubLabel} origin={data.hubPath} />
+				{/if}
+
 				{#if data.geoChildren?.length}
 					<section class="geo-children" aria-labelledby="geo-children-heading">
 						<div class="geo-children__header">
 							<h2 id="geo-children-heading">{data.geoChildLevelLabel || 'Weitere Ebenen'}</h2>
-							<p>Klicke dich strukturiert zur nächsten Ebene weiter.</p>
+							<p>Wähle einen Ort für weitere Fotos.</p>
 						</div>
 						<div class="geo-children__grid">
 							{#each data.geoChildren as child}

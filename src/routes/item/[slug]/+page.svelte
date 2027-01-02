@@ -34,6 +34,9 @@
 		isUpcomingOrCurrentEvent,
 		type EventSettings
 	} from '$lib/events';
+	import PhotoLinks from '$lib/seo/PhotoLinks.svelte';
+	import { photoDescription } from '$lib/seo/photos';
+	import { formatExifDateDe } from '$lib/metadata/exifDate';
 	import { buildKeywordHubPath } from '$lib/seo/hubs';
 	import {
 		DEFAULT_OG_IMAGE,
@@ -414,6 +417,11 @@
 	}
 
 	$: mainImageAlt = buildMainImageAlt(image);
+	$: photoSummary = contentType?.slug === 'foto' && image
+		? photoDescription(image, formatExifDateDe(image.exif_data?.DateTimeOriginal))
+		: '';
+	$: socialDescription = photoSummary || image?.description || image?.caption ||
+		'Entdecke regionale Fotos und Geschichten auf Culoca.';
 
 	$: metaAuthor = attribution?.authorMeta ?? attribution?.creatorName ?? '';
 	$: metaCopyright = attribution?.copyrightNotice ?? '';
@@ -1022,9 +1030,9 @@
 			mainImageSrc = '';
 		} else {
 			const url512 = image.path_512 ? buildSeoSizedImageUrl('512', { versioned: true }) || '' : '';
-			const url2048 = image.path_2048 ? buildSeoSizedImageUrl('2048') || '' : '';
+			const url2048 = buildSeoSizedImageUrl('2048') || '';
 
-			mainImageProgressive = !!(url512 && url2048);
+			mainImageProgressive = !!(image.path_2048 && url512 && url2048);
 			mainFigureBackgroundUrl = mainImageProgressive ? url512 : '';
 			mainImageSrc = url2048 || url512;
 		}
@@ -3453,15 +3461,7 @@
 	{/if}
 
 	<title>{image?.title || `Item ${itemSlug} - culoca.com`}</title>
-	<meta
-		name="description"
-		content={trimText(
-			image?.description ||
-				image?.caption ||
-				'culoca.com - see you local, Deine Webseite für regionalen Content. Entdecke deine Umgebung immer wieder neu.'
-		)}
-	/>
-
+	<meta name="description" content={trimText(socialDescription)} />
 	<link rel="canonical" href={canonicalUrl} />
 	{#if seoLinks?.older?.canonicalPath}
 		<link
@@ -3494,12 +3494,7 @@
 	<meta property="og:type" content="article" />
 	<meta property="og:locale" content="de_DE" />
 	<meta property="og:title" content={image?.title || `Item ${itemSlug} - culoca.com`} />
-	<meta
-		property="og:description"
-		content={image?.description ||
-			image?.caption ||
-			'culoca.com - see you local, Deine Webseite für regionalen Content. Entdecke deine Umgebung immer wieder neu.'}
-	/>
+	<meta property="og:description" content={socialDescription} />
 	<meta property="og:url" content={canonicalUrl} />
 	<!-- Open Graph: kanonische Bild-URL ohne Cache-Buster, identisch zur Sitemap / JSON-LD. -->
 	{#if image}
@@ -3559,12 +3554,7 @@
 	<!-- Twitter -->
 	<meta name="twitter:card" content="summary_large_image" />
 	<meta name="twitter:title" content={image?.title || `Item ${itemSlug} - culoca.com`} />
-	<meta
-		name="twitter:description"
-		content={image?.description ||
-			image?.caption ||
-			'culoca.com - see you local, Deine Webseite für regionalen Content. Entdecke deine Umgebung immer wieder neu.'}
-	/>
+	<meta name="twitter:description" content={socialDescription} />
 	{#if image}
 		{#if primaryImageAbsoluteUrl}
 			<meta name="twitter:image" content={primaryImageAbsoluteUrl} />
@@ -3658,7 +3648,7 @@
 		<!-- UTF-8 Normalization: Ensure NFC (not NFD) to prevent encoding issues like "SchoÃßbach" -->
 		{@const normalizedItemName = normalizeUtf8(itemName)}
 		{@const normalizedCaption = normalizeUtf8(caption)}
-		{@const normalizedDescription = normalizeUtf8(image.description || caption || '')}
+		{@const normalizedDescription = normalizeUtf8(photoSummary || image.description || caption || '')}
 		{@const normalizedCreditText = normalizeUtf8(creditText)}
 		{@const normalizedCopyrightNotice = normalizeUtf8(copyrightNotice)}
 		{@const normalizedSchemaCreatorName = normalizeUtf8(attribution?.creatorName ?? '')}
@@ -3740,7 +3730,7 @@
 			},
 			null,
 			2
-		)}
+		).replace(/</g, '\\u003c')}
     </script>`}
 		{/if}
 	{/if}
@@ -4527,32 +4517,9 @@
 				</div>
 			{/if}
 
-			<!-- SEO-optimiert: Serverseitig gerenderte Links für Google -->
-			{#if nearby && nearby.length > 0}
-				<div class="seo-nearby-links" style="display: none;">
-					<h3>Bilder in der Nähe</h3>
-					<ul>
-						{#each nearby.slice(0, 300) as item}
-							<li>
-								<a
-									href={item.canonicalPath ||
-										getPublicItemHref({
-											slug: item.slug,
-											canonical_path: item.canonicalPath ?? null,
-											country_slug: item.country_slug,
-											state_slug: item.state_slug,
-											region_slug: item.region_slug,
-											district_slug: item.district_slug,
-											municipality_slug: item.municipality_slug
-										})}
-									title={item.caption || item.description}
-								>
-									{item.title} ({Math.round(item.distance)}m)
-								</a>
-							</li>
-						{/each}
-					</ul>
-				</div>
+			{#if contentType?.slug === 'foto' && nearbyGalleryOverride !== false}
+				<PhotoLinks photos={data.relatedContent?.samePlace} heading="Weitere Fotos aus der Umgebung"
+					origin={canonicalPath} showPlace />
 			{/if}
 			<div class="meta-section single-exif">
 				<!-- Column 1: Keywords -->
@@ -4592,7 +4559,7 @@
 					{:else if image.keywords && image.keywords.length}
 						<div class="keywords">
 							{#each image.keywords as kw}
-								<a href={buildKeywordHubPath(kw)} class="chip keyword-link">{kw}</a>
+								<button type="button" class="chip keyword-link" on:click={() => goto(buildKeywordHubPath(kw))}>{kw}</button>
 							{/each}
 						</div>
 					{:else}
@@ -6122,6 +6089,8 @@
 			transform 0.2s;
 	}
 	.keyword-link {
+		cursor: pointer;
+		font-family: inherit;
 		text-decoration: none;
 		color: inherit;
 		transition: all 0.2s ease;

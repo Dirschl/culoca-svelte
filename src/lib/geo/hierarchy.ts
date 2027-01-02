@@ -40,7 +40,8 @@ const COUNTRY_SLUG_ALIASES: Record<string, string> = {
 };
 const GEO_SLUG_ALIASES: Partial<Record<GeoLevelKey, Record<string, string>>> = {
   district: {
-    altotting: 'altoetting'
+    altotting: 'altoetting',
+    'braunau-am-inn': 'braunau'
   }
 };
 
@@ -176,8 +177,8 @@ export function buildGeoHubPath(input: GeoHierarchyInput, deepestKey?: GeoLevelK
 }
 
 /**
- * Kanonische Item-URL: kurz (`/de/landkreis/gemeinde/slug`) — ohne `/region` und ohne
- * Bundesland/Region im Pfad (SEO, Länge). Der Region-Hub bleibt unter {@link GEO_ROUTE_PREFIX}.
+ * Unter /de/landkreis/gemeinde/slug entfällt der Gemeindeabschnitt, wenn er
+ * dem Landkreis genau entspricht. Ortsseiten bleiben unter {@link GEO_ROUTE_PREFIX}.
  */
 export function buildGeoItemPath(
   input: GeoHierarchyInput & {
@@ -189,18 +190,19 @@ export function buildGeoItemPath(
 
   if (!hasGeoItemHierarchy(input)) return null;
 
-  const countrySlug = normalizeGeoSlug(input.countrySlug);
+  const countrySlug = normalizeGeoSlug(input.countrySlug, 'country');
   const districtSlug = normalizeGeoSlug(input.districtSlug, 'district');
   const municipalitySlug = normalizeGeoSlug(input.municipalitySlug);
 
   if (!countrySlug || !districtSlug || !municipalitySlug) return null;
 
-  return `/${countrySlug}/${districtSlug}/${municipalitySlug}/${itemSlug}`;
+  const place = districtSlug === municipalitySlug ? districtSlug : `${districtSlug}/${municipalitySlug}`;
+  return `/${countrySlug}/${place}/${itemSlug}`;
 }
 
 export function hasGeoItemHierarchy(input: GeoHierarchyInput): boolean {
   return !!(
-    normalizeGeoSlug(input.countrySlug) &&
+    normalizeGeoSlug(input.countrySlug, 'country') &&
     normalizeGeoSlug(input.districtSlug, 'district') &&
     normalizeGeoSlug(input.municipalitySlug)
   );

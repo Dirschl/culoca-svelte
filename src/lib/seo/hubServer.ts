@@ -1,3 +1,5 @@
+import { distinctPhotos, landmarkPhotos, type PhotoLink } from './photos';
+import { DEFAULT_CONTENT_TYPE_BY_SLUG } from '$lib/content/types';
 import { createClient } from '@supabase/supabase-js';
 import { error } from '@sveltejs/kit';
 import { getPublicItemHref } from '$lib/content/routing';
@@ -249,6 +251,8 @@ function resolveGeoSegments(
 }
 
 type GeoHubResult = {
+  landmarks: PhotoLink[];
+  townPhotos: PhotoLink[];
   items: HubItem[];
   totalCount: number;
   countrySlug: string;
@@ -492,15 +496,15 @@ function sortGeoChildLinks(
 function geoKicker(level: GeoLevelKey): string {
   switch (level) {
     case 'country':
-      return 'Land-Hub';
+      return 'Land';
     case 'state':
-      return 'Bundesland-Hub';
+      return 'Bundesland';
     case 'region':
-      return 'Region-Hub';
+      return 'Region';
     case 'district':
-      return 'Landkreis-Hub';
+      return 'Landkreis';
     case 'municipality':
-      return 'Gemeinde-Hub';
+      return 'Gemeinde';
   }
 }
 
@@ -533,7 +537,7 @@ function buildCountryPhotoHubSeoText(hub: GeoHubResult, page: number) {
       intro:
         page > 1
           ? `Weitere Einträge aus Deutschland – Seite ${page}. Zurück zur ersten Seite für den vollen Überblick.`
-          : `Hier findest du ${n} öffentliche Ergebnisse mit Ortsbezug – strukturiert von Land bis Gemeinde. Nutze die Suche oder klicke dich durch Bundesländer und Landkreise.`,
+          : 'Wähle ein Bundesland und entdecke die Orte und Landschaften auf den Fotos der Region.',
       metaDescription:
         page > 1
           ? `Weitere regionale Einträge in Deutschland auf Culoca – Seite ${page}.`
@@ -588,7 +592,7 @@ function buildCountryPhotoHubSeoText(hub: GeoHubResult, page: number) {
 }
 
 function buildGeoHubSeoText(hub: GeoHubResult, page: number) {
-  const locationTrail = hub.hierarchy.map((level) => level.label).reverse().join(', ');
+  const locationTrail = [...new Set(hub.hierarchy.map((level) => level.label).reverse())].join(', ');
   const hubLabel = getDeepestGeoLevel(hub.hierarchy)?.label || hub.countryName;
 
   if (hub.currentLevelKey === 'country') {
@@ -598,21 +602,30 @@ function buildGeoHubSeoText(hub: GeoHubResult, page: number) {
     }
   }
 
+  const examples = hub.landmarks.slice(0, 3).map(photo => photo.title);
+  const children = [...hub.childLinks].sort((a, b) => b.count - a.count).slice(0, 3);
+  const names = examples.length ? examples : children.map(child => child.label);
+  const selection = names.length ? new Intl.ListFormat('de').format(names) : '';
+  const count = hub.totalCount.toLocaleString('de-DE');
+  const label = hub.totalCount === 1 ? 'Eintrag' : 'Einträge';
+  const topic = examples.length ? 'Fotos und Sehenswürdigkeiten'
+    : hub.childLinks.length ? 'Fotos und Orte' : 'Fotos und Motive';
+  const displayName = hubLabel;
+  const from = displayName.startsWith('Landkreis ') ? 'dem ' + displayName : displayName;
+  const intro = page > 1
+    ? 'Weitere Motive aus ' + hubLabel + ' auf Seite ' + page + '.'
+    : selection
+      ? examples.length
+        ? 'Zu den Fotomotiven aus ' + from + (examples.length === 1 ? ' gehört ' : ' gehören ') + selection + '.'
+        : 'Entdecke ' + displayName + ' in Bildern, zum Beispiel in ' + selection + '.'
+      : 'Entdecke ' + count + ' ' + label + ' aus ' + locationTrail + '.';
   return {
-    seoTitle:
-      page > 1
-        ? `${hubLabel}: Seite ${page} | Culoca`
-        : `${hubLabel}: Fotos, Orte und Inhalte aus ${locationTrail} | Culoca`,
-    intro:
-      page > 1
-        ? `Seite ${page} ergänzt diesen Geo-Hub um weitere öffentliche Inhalte aus ${locationTrail}.`
-        : `Diese Seite bündelt öffentliche Inhalte aus ${locationTrail} und führt Besucher wie Suchmaschinen gezielt tiefer in die regionale Struktur von Culoca.`,
-    fallbackDescription: `Mehr Inhalte aus ${locationTrail}.`,
-    metaDescription:
-      page > 1
-        ? `Weitere öffentliche Inhalte aus ${locationTrail} auf Culoca.`
-        : `Entdecke ${hub.totalCount} öffentliche Inhalte aus ${locationTrail} auf Culoca. Mit direkter Navigation zu tieferen Orts- und Regionenebenen.`,
-    displayHubTitle: undefined as string | undefined,
+    seoTitle: displayName + ' – ' + topic + (page > 1 ? ', Seite ' + page : '') + ' | Culoca',
+    intro,
+    fallbackDescription: 'Weitere Motive aus ' + hubLabel + '.',
+    metaDescription: page > 1 ? intro : selection ? intro + ' ' + count + ' ' + label + ' auf Culoca.'
+      : count + ' ' + label + ' aus ' + locationTrail + '.',
+    displayHubTitle: displayName,
     hubKicker: undefined as string | undefined
   };
 }
@@ -658,6 +671,8 @@ export function buildGeoHubPageData(
     municipalityName: getGeoLevel(hub.hierarchy, 'municipality')?.label || null,
     municipalityPath: getGeoLevel(hub.hierarchy, 'municipality')?.path || null,
     items: hub.items,
+    landmarks: hub.landmarks,
+    townPhotos: hub.townPhotos,
     hasItemFeed,
     totalCount: hub.totalCount,
     visibleCount,
@@ -713,10 +728,27 @@ async function fetchGeoHub(args: {
     args
   );
 
-  const [{ count: rootCount, error: countError }, { data: metaItems, error: metaError }] = await Promise.all([
-    rootCountQuery,
-    metaQuery
-  ]);
+  // Unabhängig von der aktuellen Kachelseite eine kleine Auswahl öffentlicher Motive laden.
+  const fotoId = DEFAULT_CONTENT_TYPE_BY_SLUG.get('foto')?.id;
+  const highlightQuery = () => supabase.from('items')
+    .select('id, slug, canonical_path, path_512, title, municipality_name, municipality_slug, district_name, district_slug, country_slug')
+    .eq('admin_hidden', false)
+    .or('is_private.eq.false,is_private.is.null')
+    .or('show_in_main_feed.eq.true,show_in_main_feed.is.null')
+    .is('group_root_item_id', null)
+    .not('slug', 'is', null)
+    .not('path_512', 'is', null)
+    .order('created_at', { ascending: false }).order('id').limit(160);
+  const highlights = args.districtSlug && args.page === 1 && !args.search && fotoId
+    ? applyGeoFilters(highlightQuery(), args).eq('type_id', fotoId)
+    : null;
+  // Bei identischem Orts- und Kreisnamen gibt es keine eigene Unterseite für den Ort.
+  const town = highlights && currentLevelKey === 'district' && args.districtSlug && fotoId
+    ? applyGeoFilters(highlightQuery(), { ...args, municipalitySlug: args.districtSlug })
+      .eq('type_id', fotoId).limit(24)
+    : null;
+  const [{ count: rootCount, error: countError }, { data: metaItems, error: metaError }, candidates, townPhotos] =
+    await Promise.all([rootCountQuery, metaQuery, highlights, town]);
 
   if (countError) throw error(500, countError.message);
   if (metaError) throw error(500, metaError.message);
@@ -786,6 +818,7 @@ async function fetchGeoHub(args: {
 
     const { data: itemRows, error: itemsError } = await itemsQuery
       .order('created_at', { ascending: false })
+      .order('id')
       .range((page - 1) * args.pageSize, page * args.pageSize - 1);
 
     if (itemsError) throw error(500, itemsError.message);
@@ -835,6 +868,9 @@ async function fetchGeoHub(args: {
   }
 
   return {
+    landmarks: landmarkPhotos((candidates?.data ?? []).filter(row =>
+      !childLevelKey || !townPhotos?.data?.length || row.municipality_slug !== args.districtSlug)),
+    townPhotos: childLevelKey ? distinctPhotos(townPhotos?.data ?? [], 6) : [],
     items: items.map((item) => ({
       ...item,
       canonical_path: getPublicItemHref(item)
@@ -945,6 +981,23 @@ export async function loadGeoDeepMunicipalityHub(
   });
 }
 
+// Für die Pfadauflösung genügen eindeutige öffentliche Ortsangaben. Foto- und
+// Zugriffsdaten werden weiterhin bei jedem Seitenaufruf frisch abgefragt.
+const regionPaths = new Map<string, { expires: number; rows: Promise<GeoHierarchyInput[]> }>();
+
+function regionInputs(countrySlug: string) {
+  const cached = regionPaths.get(countrySlug);
+  if (cached && cached.expires > Date.now()) return cached.rows;
+  const rows = fetchAllGeoInputsForHubBatched({ countrySlug })
+    .then(inputs => Array.from(new Map(inputs.map(row => [JSON.stringify(row), row])).values()))
+    .catch(err => {
+      if (regionPaths.get(countrySlug)?.rows === rows) regionPaths.delete(countrySlug);
+      throw err;
+    });
+  regionPaths.set(countrySlug, { expires: Date.now() + 60_000, rows });
+  return rows;
+}
+
 export async function loadGeoHubBySegments(
   countrySlug: string,
   segments: string[],
@@ -957,7 +1010,7 @@ export async function loadGeoHubBySegments(
     return loadGeoCountryHub(countrySlug, page, pageSize, search);
   }
 
-  const rows = await fetchAllGeoInputsForHubBatched({ countrySlug });
+  const rows = await regionInputs(countrySlug);
   const resolved = resolveGeoSegments(countrySlug, rows, normalized);
   if (resolved) {
     return fetchGeoHub({

@@ -10,7 +10,7 @@
   const canonicalUrl = absoluteUrl(data.seoPolicy.canonicalPath);
   const pageTitle = 'Region: Land wählen | Culoca';
   const metaDescription = trimText(
-    'Einstieg in die geografische Verzeichnisstruktur: zuerst nur das Land, danach Bundesland, Region und Gemeinde. Alle öffentlichen Inhalte pro Ebene.'
+    'Wo möchtest du dich umsehen? Wähle ein Land und entdecke Fotos von Sehenswürdigkeiten, Städten und Landschaften bis hin zur einzelnen Gemeinde.'
   );
 </script>
 

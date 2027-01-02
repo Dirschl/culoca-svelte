@@ -19,47 +19,48 @@ export const load = async ({
 }) => {
   depends('app:item');
 
-  const hubSearch = (url.searchParams.get('suche') || '').trim();
-
+  // Direkte Fotolinks zuerst auflösen. Nur alte Gebietspfade brauchen die Landeshierarchie.
   try {
-    const hub = await loadGeoHubBySegments(
-      params.country,
-      [params.district, params.municipality, params.slug],
-      1,
-      PAGE_SIZE,
-      hubSearch
-    );
-    const data = buildGeoHubPageData(hub, 1, PAGE_SIZE, hubSearch);
+    const result = await loadContentPage({
+      slug: params.slug,
+      requestedPath: url.pathname
+    });
 
-    return {
-      ...data,
-      countryOptions: [],
-      seoPolicy: getHubSeoPolicy({
-        basePath: data.hubPath,
-        page: 1,
-        hasSearch: !!hubSearch
-      })
-    };
-  } catch (hubError) {
-    if (!(hubError && typeof hubError === 'object' && 'status' in hubError && hubError.status === 404)) {
-      throw hubError;
+    if ('redirectTo' in result) {
+      throw redirect(301, result.redirectTo as string);
+    }
+
+    if (result.canonicalPath) {
+      setHeaders({
+        Link: `<${toCanonicalAbsoluteUrl(result.canonicalPath)}>; rel="canonical"`
+      });
+    }
+
+    return result;
+  } catch (itemError) {
+    if (!(itemError && typeof itemError === 'object' && 'status' in itemError && itemError.status === 404)) {
+      throw itemError;
     }
   }
 
-  const result = await loadContentPage({
-    slug: params.slug,
-    requestedPath: url.pathname
-  });
+  const hubSearch = (url.searchParams.get('suche') || '').trim();
 
-  if ('redirectTo' in result) {
-    throw redirect(301, result.redirectTo as string);
-  }
+  const hub = await loadGeoHubBySegments(
+    params.country,
+    [params.district, params.municipality, params.slug],
+    1,
+    PAGE_SIZE,
+    hubSearch
+  );
+  const data = buildGeoHubPageData(hub, 1, PAGE_SIZE, hubSearch);
 
-  if (result.canonicalPath) {
-    setHeaders({
-      Link: `<${toCanonicalAbsoluteUrl(result.canonicalPath)}>; rel="canonical"`
-    });
-  }
-
-  return result;
+  return {
+    ...data,
+    countryOptions: [],
+    seoPolicy: getHubSeoPolicy({
+      basePath: data.hubPath,
+      page: 1,
+      hasSearch: !!hubSearch
+    })
+  };
 };
