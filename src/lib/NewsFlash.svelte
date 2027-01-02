@@ -371,7 +371,7 @@ function handleScroll(event: Event) {
             {@const seoImageUrl = getSeoImageUrl(img.slug, img.path_512, '512')}
             <a href={getItemHref(img)} class="newsflash-thumb" tabindex="0" role="button" aria-label={img.title || img.original_name || 'Bild'} title={img.title || img.original_name || 'Bild'} style="width:{displayWidth}px;" on:click={() => rememberLocalRouteForItem(currentBrowserRoute())}>
               <div class="newsflash-image-frame">
-                <img src={seoImageUrl || `https://caskhmcbvtevdwsolvwk.supabase.co/storage/v1/object/public/images-512/${img.path_512}`} alt={img.title || img.original_name || 'Bild'} width={displayWidth} height="140" loading="lazy" />
+                <img src={seoImageUrl || `https://culoca.com/images/embed/images-512/${img.path_512}`} alt={img.title || img.original_name || 'Bild'} width={displayWidth} height="140" loading="lazy" />
                 {#if img.is_panorama}
                   <div class="newsflash-panorama-badge" aria-label="Interaktives 360-Grad-Panorama">360°</div>
                 {/if}
@@ -409,7 +409,7 @@ function handleScroll(event: Event) {
             {@const seoGridImageUrl = getSeoImageUrl(img.slug, img.path_512, '512')}
             <a href={getItemHref(img)} class="newsflash-thumb" tabindex="0" role="button" aria-label={img.title || img.original_name || 'Bild'} title={img.title || img.original_name || 'Bild'} on:click={() => rememberLocalRouteForItem(currentBrowserRoute())}>
               <div class="newsflash-image-frame">
-                <img src={seoGridImageUrl || `https://caskhmcbvtevdwsolvwk.supabase.co/storage/v1/object/public/images-512/${img.path_512}`} alt={img.title || img.original_name || 'Bild'} />
+                <img src={seoGridImageUrl || `https://culoca.com/images/embed/images-512/${img.path_512}`} alt={img.title || img.original_name || 'Bild'} />
                 {#if img.is_panorama}
                   <div class="newsflash-panorama-badge" aria-label="Interaktives 360-Grad-Panorama">360°</div>
                 {/if}

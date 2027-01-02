@@ -138,7 +138,7 @@
         {#if image?.path_64}
           <div class="map-picker-thumbnail">
             <img 
-              src={`https://caskhmcbvtevdwsolvwk.supabase.co/storage/v1/object/public/images-64/${image.path_64}`} 
+              src={`https://culoca.com/images/embed/images-64/${image.path_64}`}
               alt={image.title || 'Bild'} 
               title={image.title || image.original_name || 'Bild'}
             />

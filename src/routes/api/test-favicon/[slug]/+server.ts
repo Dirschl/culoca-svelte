@@ -34,7 +34,7 @@ export const GET = async ({ params }) => {
     };
 
     // 3. Generiere URLs
-    const baseUrl = 'https://caskhmcbvtevdwsolvwk.supabase.co/storage/v1/object/public';
+    const baseUrl = 'https://culoca.com/images/embed';
     const urls = {
       url_64: item.path_64 ? `${baseUrl}/images-64/${item.path_64}` : null,
       url_512: item.path_512 ? `${baseUrl}/images-512/${item.path_512}` : null

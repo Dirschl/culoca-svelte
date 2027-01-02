@@ -229,9 +229,9 @@ export async function loadMoreGallery(params: { search?: string; lat?: number; l
         const seoSrc = getSeoImageUrl(item.slug, item.path_512, '512');
         const seoSrcHD = getSeoImageUrl(item.slug, item.path_2048 || item.path_512, '2048');
         // Fallback to Supabase URLs if SEO URL generation fails
-        const fallbackSrc = `https://caskhmcbvtevdwsolvwk.supabase.co/storage/v1/object/public/images-512/${item.path_512}`;
+        const fallbackSrc = `https://culoca.com/images/embed/images-512/${item.path_512}`;
         const fallbackSrcHD = item.path_2048 
-          ? `https://caskhmcbvtevdwsolvwk.supabase.co/storage/v1/object/public/images-2048/${item.path_2048}`
+          ? `https://culoca.com/images/embed/images-2048/${item.path_2048}`
           : fallbackSrc;
         
         return {

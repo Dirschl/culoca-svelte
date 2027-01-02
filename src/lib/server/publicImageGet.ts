@@ -1,6 +1,6 @@
-import { readPicture } from '$lib/server/webPictureStore';
+import { readPicture, photoTag } from '$lib/server/webPictureStore';
 /**
- * Öffentliche Bild-Auslieferung (privates Blob oder Supabase → Browser)
+ * Öffentliche Bild-Auslieferung (privater Blob-Speicher → Browser)
  *
  * | Modus              | URL / Verwendung                         | X-Robots-Tag (Bild) |
  * |--------------------|------------------------------------------|----------------------|
@@ -22,99 +22,8 @@ import { supabaseAdmin } from '$lib/supabaseAdmin';
 
 const dbForPublicImages = supabaseAdmin ?? supabase;
 
-const SUPABASE_STORAGE_URL = 'https://caskhmcbvtevdwsolvwk.supabase.co/storage/v1/object/public';
-
-const IMAGE_EXTS = ['.webp', '.jpg', '.jpeg', '.png'] as const;
 const PUBLIC_IMAGE_CACHE_CONTROL =
-	'public, max-age=86400, s-maxage=86400, stale-while-revalidate=604800';
-
-function normalizeStorageKey(path: string | null | undefined): string | null {
-	if (!path) return null;
-	const t = path.trim().replace(/^\/+/, '');
-	return t || null;
-}
-
-function encodeStorageObjectPath(path: string): string {
-	return path.split('/').map(encodeURIComponent).join('/');
-}
-
-function buildStorageFetchPlan(
-	itemId: string,
-	path512: string | null | undefined,
-	path2048: string | null | undefined,
-	requestedSize: '512' | '2048' | null
-): { bucket: string; path: string }[] {
-	const out: { bucket: string; path: string }[] = [];
-	const seen = new Set<string>();
-	const add = (bucket: string, path: string) => {
-		const k = `${bucket}|${path}`;
-		if (seen.has(k)) return;
-		seen.add(k);
-		out.push({ bucket, path });
-	};
-
-	const p512 = normalizeStorageKey(path512);
-	const p2048 = normalizeStorageKey(path2048);
-
-	const push512First = () => {
-		if (p512) {
-			add('images-512', p512);
-			const base = p512.includes('/') ? p512.split('/').pop() : null;
-			if (base && base !== p512) add('images-512', base);
-		}
-		for (const ext of IMAGE_EXTS) {
-			add('images-512', `${itemId}${ext}`);
-		}
-	};
-
-	const push2048First = () => {
-		if (p2048) {
-			add('images-2048', p2048);
-			const base = p2048.includes('/') ? p2048.split('/').pop() : null;
-			if (base && base !== p2048) add('images-2048', base);
-		}
-		for (const ext of IMAGE_EXTS) {
-			add('images-2048', `${itemId}${ext}`);
-		}
-	};
-
-	if (requestedSize === '512') {
-		push512First();
-		push2048First();
-	} else if (requestedSize === '2048') {
-		push2048First();
-		push512First();
-	} else {
-		if (p2048) {
-			push2048First();
-			push512First();
-		} else {
-			push512First();
-			push2048First();
-		}
-	}
-
-	return out;
-}
-
-async function fetchFirstAvailableImage(
-	plan: { bucket: string; path: string }[]
-): Promise<{ bucket: string; path: string; response: Response } | null> {
-	for (const { bucket, path } of plan) {
-		const url = `${SUPABASE_STORAGE_URL}/${bucket}/${encodeStorageObjectPath(path)}`;
-		try {
-			const response = await fetch(url);
-			if (response.ok) {
-				return { bucket, path, response };
-			}
-			await response.body?.cancel();
-			console.warn(`⚠️ [Images] Miss ${bucket}/${path}: ${response.status}`);
-		} catch (e) {
-			console.warn(`⚠️ [Images] Fetch error ${bucket}/${path}:`, e);
-		}
-	}
-	return null;
-}
+	'public, max-age=300, s-maxage=86400, stale-while-revalidate=3600';
 
 export type PublicImageRobotMode = 'indexable' | 'embed_noimageindex';
 
@@ -211,46 +120,25 @@ export async function respondPublicImage(
 		const noImageIndex = robotMode === 'embed_noimageindex' || requestedSize === '512';
 		const xRobotsTag = noImageIndex ? 'noimageindex' : 'index, follow, max-image-preview:large';
 
-		const plan = buildStorageFetchPlan(item.id, item.path_512, item.path_2048, requestedSize);
-		const first = plan[0];
-		const size = first?.bucket === 'images-512' ? 512 : 2048;
-		const started = performance.now();
-		const mirror = first && first.path === (size === 512 ? item.path_512 : item.path_2048) ? await readPicture(item, size) : null;
-		const hit = mirror ? { ...first, response: mirror } : await fetchFirstAvailableImage(plan);
-		const timing = (mirror ? 'blob' : 'supabase') + ';dur=' + Math.round(performance.now() - started);
-
-		if (!hit) {
-			console.error(
-				`❌ [Images] No object found in storage for item ${item.id} (slug ${actualSlug})`
-			);
+		const size =
+			requestedSize === '512' ? (item.path_512 ? 512 : 2048) : item.path_2048 ? 2048 : 512;
+		const imagePath = size === 512 ? item.path_512 : item.path_2048;
+		if (!imagePath)
 			return new Response('Image not found', {
 				status: 404,
-				headers: {
-					'Content-Type': 'text/plain',
-					'Cache-Control': 'no-store'
-				}
+				headers: { 'Cache-Control': 'no-store' }
 			});
-		}
-
-		const { bucket, path: imagePath, response: imageResponse } = hit;
-		const contentType = imageResponse.headers.get('Content-Type') || 'image/jpeg';
-
-		let fileExtension = requestedExtension;
-		if (!fileExtension) {
-			const pathExtensionMatch = imagePath.match(/\.(jpg|jpeg|webp|png)$/i);
-			fileExtension = pathExtensionMatch ? pathExtensionMatch[0].toLowerCase() : '.jpg';
-		}
-
-		let finalContentType = contentType;
-		if (fileExtension) {
-			if (fileExtension === '.jpg' || fileExtension === '.jpeg') {
-				finalContentType = 'image/jpeg';
-			} else if (fileExtension === '.webp') {
-				finalContentType = 'image/webp';
-			} else if (fileExtension === '.png') {
-				finalContentType = 'image/png';
-			}
-		}
+		const bucket = 'images-' + size;
+		const started = performance.now();
+		const imageResponse = await readPicture(item, size);
+		if (!imageResponse)
+			return new Response('Image unavailable', {
+				status: 503,
+				headers: { 'Cache-Control': 'no-store', 'Retry-After': '5' }
+			});
+		const timing = 'blob;dur=' + Math.round(performance.now() - started);
+		const finalContentType = imageResponse.headers.get('Content-Type') || 'image/jpeg';
+		const fileExtension = imagePath.match(/\.(jpg|jpeg|webp|png)$/i)?.[0] || '.jpg';
 
 		const cacheVersion = item.updated_at || item.created_at || imagePath;
 		const robotKey = noImageIndex ? 'ni' : 'ix';
@@ -264,6 +152,7 @@ export async function respondPublicImage(
 				headers: {
 					ETag: etag,
 					'Cache-Control': PUBLIC_IMAGE_CACHE_CONTROL,
+					'Vercel-Cache-Tag': photoTag(item.id),
 					'X-Robots-Tag': xRobotsTag,
 					'X-Content-Type-Options': 'nosniff'
 				}
@@ -277,6 +166,7 @@ export async function respondPublicImage(
 			'Content-Type': finalContentType,
 			'Server-Timing': timing,
 			'Cache-Control': PUBLIC_IMAGE_CACHE_CONTROL,
+			'Vercel-Cache-Tag': photoTag(item.id),
 			'Content-Disposition': `inline; filename="${actualSlug}${fileExtension}"`,
 			'Access-Control-Allow-Origin': '*',
 			ETag: etag,
@@ -297,8 +187,8 @@ export async function respondPublicImage(
 		});
 	} catch (error) {
 		console.error(`❌ [Images] Error serving image for slug ${slug}:`, error);
-		return new Response('Internal server error', {
-			status: 500,
+		return new Response('Image unavailable', {
+			status: 503,
 			headers: {
 				'Content-Type': 'text/plain',
 				'Cache-Control': 'no-store'

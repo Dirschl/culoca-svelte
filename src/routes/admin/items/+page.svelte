@@ -6,7 +6,9 @@
 </svelte:head>
 
 <script lang="ts">
+  import { authorizedPreview } from '$lib/authorizedPreview';
   import { onMount } from 'svelte';
+  import { authFetch } from '$lib/authFetch';
   import { supabase } from '$lib/supabaseClient';
   import { getPublicItemHref } from '$lib/content/routing';
 
@@ -289,12 +291,8 @@
     if (!confirm(`Möchten Sie "${item.title}" wirklich löschen?`)) return;
 
     try {
-      const { error } = await supabase
-        .from('items')
-        .delete()
-        .eq('id', item.id);
-
-      if (error) throw error;
+      const response = await authFetch('/api/item/' + item.id + '?keepOriginal=1', { method:'DELETE' });
+      if (!response.ok) throw new Error('Löschen fehlgeschlagen');
 
       items = items.filter(i => i.id !== item.id);
       alert('Item erfolgreich gelöscht!');
@@ -422,7 +420,7 @@
                   <div style="display: flex; align-items: flex-start; gap: 12px;">
                     {#if item.path_512}
                       <img 
-                        src={`https://caskhmcbvtevdwsolvwk.supabase.co/storage/v1/object/public/images-512/${item.path_512}`}
+                        use:authorizedPreview src={`/images/embed/images-512/${item.path_512}`}
                         alt={item.title || 'Bild'}
                         style="width: 60px; height: 60px; object-fit: cover; border-radius: 4px; flex-shrink: 0;"
                       />
@@ -524,7 +522,7 @@
             <div style="display: flex; align-items: flex-start; gap: 12px; margin-bottom: 1rem;">
               {#if item.path_512}
                 <img 
-                  src={`https://caskhmcbvtevdwsolvwk.supabase.co/storage/v1/object/public/images-512/${item.path_512}`}
+                  use:authorizedPreview src={`/images/embed/images-512/${item.path_512}`}
                   alt={item.title || 'Bild'}
                   style="width: 80px; height: 80px; object-fit: cover; border-radius: 4px; flex-shrink: 0;"
                 />

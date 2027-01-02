@@ -1,5 +1,5 @@
 // Utility functions for image handling
-const SUPABASE_STORAGE_URL = 'https://caskhmcbvtevdwsolvwk.supabase.co/storage/v1/object/public';
+const EMBED_BASE = 'https://culoca.com/images/embed';
 
 export function getImageUrl(image: any, size: '64' | '512' | '2048' = '512'): string {
   const bucket = `images-${size}`;
@@ -27,7 +27,7 @@ export function getImageUrl(image: any, size: '64' | '512' | '2048' = '512'): st
     return '';
   }
   
-  return `${SUPABASE_STORAGE_URL}/${bucket}/${path}`;
+  return `${EMBED_BASE}/${bucket}/${path}`;
 }
 
 export function getImageUrls(image: any): {

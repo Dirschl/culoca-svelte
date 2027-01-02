@@ -3220,7 +3220,7 @@
 
 	function buildPublicStorageUrl(bucket: string, path: string | null | undefined) {
 		if (!path) return null;
-		return `https://caskhmcbvtevdwsolvwk.supabase.co/storage/v1/object/public/${bucket}/${path}`;
+		return `https://culoca.com/images/embed/${bucket}/${encodeURIComponent(path)}`;
 	}
 
 	function imageVersionToken(

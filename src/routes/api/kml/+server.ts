@@ -136,7 +136,7 @@ function generatePlacemark(item: any): string {
   
   // 64px Bild als Icon verwenden (auf 32x32px skaliert), Fallback auf Standard-Icon
   const iconUrl = item.path_64 
-    ? `https://caskhmcbvtevdwsolvwk.supabase.co/storage/v1/object/public/images-64/${item.path_64}`
+    ? `https://culoca.com/images/embed/images-64/${item.path_64}`
     : 'https://culoca.com/culoca-icon.png';
   
   // Detaillierte Beschreibung für den Balloon
@@ -149,7 +149,7 @@ function generatePlacemark(item: any): string {
       <p style="font-size: 0.8em; color: #666;"><strong>Erstellt von:</strong> ${item.profiles?.full_name || 'Unbekannt'}</p>
       <p style="font-size: 0.8em; color: #666;"><strong>Erstellt:</strong> ${new Date(item.created_at).toLocaleDateString('de-DE')}</p>
       <p style="margin-top: 15px;"><a href="${itemUrl}" target="_blank" style="background: #ff6600; color: white; padding: 8px 12px; text-decoration: none; border-radius: 4px; font-weight: bold;">Auf Culoca ansehen</a></p>
-      ${item.path_512 ? `<div style="margin-top: 15px; text-align: center;"><img src="https://caskhmcbvtevdwsolvwk.supabase.co/storage/v1/object/public/images-512/${item.path_512}" style="max-width: 100%; height: auto; border: 2px solid #fff; border-radius: 12px; display: block; margin: 0 auto; box-shadow: 0 2px 8px rgba(0,0,0,0.1);" alt="${title}" /></div>` : ''}
+      ${item.path_512 ? `<div style="margin-top: 15px; text-align: center;"><img src="https://culoca.com/images/embed/images-512/${item.path_512}" style="max-width: 100%; height: auto; border: 2px solid #fff; border-radius: 12px; display: block; margin: 0 auto; box-shadow: 0 2px 8px rgba(0,0,0,0.1);" alt="${title}" /></div>` : ''}
     </div>
   ]]>`;
 

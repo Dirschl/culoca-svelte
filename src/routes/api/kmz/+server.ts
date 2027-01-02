@@ -148,7 +148,7 @@ async function generatePlacemarkWithImage(item: any, zip: JSZip): Promise<string
   
   // 64px Bild als Icon verwenden (externer Link wie in KML)
   const iconUrl = item.path_64 
-    ? `https://caskhmcbvtevdwsolvwk.supabase.co/storage/v1/object/public/images-64/${item.path_64}`
+    ? `https://culoca.com/images/embed/images-64/${item.path_64}`
     : 'https://culoca.com/culoca-icon.png';
   
   // Mobile-optimierte Beschreibung für den Balloon (ohne Bilder im Popup)

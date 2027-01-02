@@ -1,4 +1,5 @@
-import { mirrorPictures } from '$lib/server/webPictureStore';
+import {supabaseAdmin} from '$lib/supabaseAdmin';
+import { stagePictures, type Staged, discardIfUnused } from '$lib/server/webPictureStore';
 import { json, error } from '@sveltejs/kit';
 import { createClient } from '@supabase/supabase-js';
 import { resizeJPG, getImageQualitySettings } from '$lib/image';
@@ -204,6 +205,8 @@ export const POST = async ({ request }) => {
 
     for (let i = 0; i < filenames.length; i++) {
       const filename = filenames[i];
+      let pending: Staged | undefined;
+      const id = filename.replace(/\.jpg$/i, '');
       const originalPath = originalPaths[i] || filename;
       const originalFilename = originalFilenames[i] || filename; // Ursprünglicher Dateiname
       console.log(`\n[${i + 1}/${totalFiles}] Processing file: ${filename}`);
@@ -221,7 +224,7 @@ export const POST = async ({ request }) => {
         }
         
         const buf = Buffer.from(await originalData.arrayBuffer());
-        const id = filename.replace('.jpg', '');
+
         const baseName = originalFilename; // Ursprünglicher Dateiname mit Endung
 
         // STEP 1: Original is already uploaded to Supabase storage
@@ -490,119 +493,13 @@ export const POST = async ({ request }) => {
         }
         // === ENDE SLUG-GENERIERUNG ===
 
-        // STEP 4: Upload resized versions to Supabase storage
-        console.log('📤 STEP 4: Uploading resized versions to Supabase storage...');
-        
-        // Bestimme die tatsächlichen Formate und Buffer-Keys
-        const format2048Key = `${qualitySettings.format2048}2048`;
-        const format512Key = `${qualitySettings.format512}512`;
-        const format64Key = `${qualitySettings.format64}64`;
-        
-        const contentType2048 = qualitySettings.format2048 === 'webp' ? 'image/webp' : 'image/jpeg';
-        const contentType512 = qualitySettings.format512 === 'webp' ? 'image/webp' : 'image/jpeg';
-        const contentType64 = qualitySettings.format64 === 'webp' ? 'image/webp' : 'image/jpeg';
-        
-        // Bestimme die Dateiendungen
-        const extension2048 = qualitySettings.format2048 === 'webp' ? '.webp' : '.jpg';
-        const extension512 = qualitySettings.format512 === 'webp' ? '.webp' : '.jpg';
-        const extension64 = qualitySettings.format64 === 'webp' ? '.webp' : '.jpg';
-        
-        // Erstelle Dateinamen mit korrekten Endungen
-        const filename2048 = filename.replace(/\.[^.]+$/, extension2048);
-        const filename512 = filename.replace(/\.[^.]+$/, extension512);
-        const filename64 = filename.replace(/\.[^.]+$/, extension64);
-        const panoramaFilename = panorama ? `${id}-panorama.jpg` : null;
-        
-        // Upload 2048px version
-        let upload2048Error = null;
-        let uploadFilename = filename2048;
-        
-        console.log(`📸 Uploading 2048px version: ${uploadFilename} (format: ${qualitySettings.format2048}, quality: ${qualitySettings.quality2048})`);
-        
-        try {
-          const { error: error2048 } = await supabase.storage
-            .from('images-2048')
-            .upload(uploadFilename, sizes[format2048Key], { 
-              contentType: contentType2048,
-              upsert: false
-            });
-          upload2048Error = error2048;
-        } catch (storageError) {
-          console.error('Storage upload error (2048px):', storageError);
-          upload2048Error = storageError;
-        }
-
-        if (upload2048Error) {
-          console.error('2048px upload failed:', upload2048Error);
-          const errorMessage = upload2048Error instanceof Error ? upload2048Error.message : String(upload2048Error);
-          throw error(500, `2048px upload failed: ${errorMessage}`);
-        } else {
-          console.log('2048px upload successful');
-        }
-
-        // Upload 512px version
-        let uploadError = null;
-        let uploadData = null;
-        
-        console.log(`📸 Uploading 512px version: ${filename512} (format: ${qualitySettings.format512}, quality: ${qualitySettings.quality512})`);
-        
-        try {
-          const { data, error } = await supabase.storage
-            .from('images-512')
-            .upload(filename512, sizes[format512Key], { 
-              contentType: contentType512,
-              upsert: false
-            });
-          uploadData = data;
-          uploadError = error;
-        } catch (storageError) {
-          console.error('Storage upload error (512px):', storageError);
-          uploadError = storageError;
-        }
-
-        if (uploadError) {
-          console.error('Upload error:', uploadError);
-          const errorMessage = uploadError instanceof Error ? uploadError.message : String(uploadError);
-          throw error(500, `Upload failed: ${errorMessage}`);
-        }
-
-        // Upload 64px version for map markers
-        let upload64Error = null;
-        
-        console.log(`📸 Uploading 64px version: ${filename64} (format: ${qualitySettings.format64}, quality: ${qualitySettings.quality64})`);
-        
-        try {
-          const { error: error64 } = await supabase.storage
-            .from('images-64')
-            .upload(filename64, sizes[format64Key], { 
-              contentType: contentType64,
-              upsert: false
-            });
-          upload64Error = error64;
-        } catch (storageError) {
-          console.error('Storage upload error (64px):', storageError);
-          upload64Error = storageError;
-        }
-
-        if (upload64Error) {
-          console.error('64px upload failed:', upload64Error);
-        } else {
-          console.log('64px upload successful');
-        }
-
-        if (panorama && panoramaFilename) {
-          const { error: panoramaUploadError } = await supabase.storage
-            .from('images-2048')
-            .upload(panoramaFilename, panorama.buffer, {
-              contentType: 'image/jpeg',
-              cacheControl: '31536000',
-              upsert: false
-            });
-          if (panoramaUploadError) {
-            throw error(500, `360°-Panorama konnte nicht gespeichert werden: ${panoramaUploadError.message}`);
-          }
-          console.log(`✅ 360° panorama uploaded: ${panoramaFilename}`);
-        }
+        // Upload and verify all web derivatives before making the row visible.
+        pending = await stagePictures(id, {
+          64: sizes[qualitySettings.format64 + '64'],
+          512: sizes[qualitySettings.format512 + '512'],
+          2048: sizes[qualitySettings.format2048 + '2048']
+        }, panorama?.buffer);
+        const panoramaFilename = pending.panoramaPath;
 
         // STEP 5: Hetzner WebDAV Upload (abhängig von save_originals)
         console.log('📤 STEP 5: Handling original file (Hetzner)...');
@@ -687,15 +584,6 @@ export const POST = async ({ request }) => {
         }
 
         // Original ggf. aus Supabase löschen
-        if (shouldDeleteOriginal) {
-          try {
-            await supabase.storage.from('originals').remove([originalSupabasePath]);
-            console.log('🗑️ Original deleted from Supabase (save_originals false oder Hetzner ok)');
-          } catch (deleteErr) {
-            console.error('⚠️ Could not delete original from Supabase:', deleteErr);
-          }
-        }
-
         // STEP 6: Insert into database
         console.log('📤 STEP 6: Inserting into database...');
         
@@ -703,9 +591,7 @@ export const POST = async ({ request }) => {
           id,
           profile_id: authenticatedUser?.id, // Use authenticatedUser.id as profile_id
           user_id: authenticatedUser?.id,
-          path_512: filename512,
-          path_2048: upload2048Error ? null : uploadFilename,
-          path_64: upload64Error ? null : filename64,
+          ...pending.paths,
           width,
           height,
           lat,
@@ -736,7 +622,7 @@ export const POST = async ({ request }) => {
               enabled: true,
               projection: 'equirectangular',
               path: panoramaFilename,
-              bucket: 'images-2048',
+              bucket: 'blob',
               width: panorama.width,
               height: panorama.height,
               fileSize: panorama.fileSize,
@@ -863,9 +749,7 @@ export const POST = async ({ request }) => {
             id,
             profile_id: authenticatedUser?.id, // Use authenticatedUser.id as profile_id
             user_id: authenticatedUser?.id,
-            path_512: filename512,
-            path_2048: upload2048Error ? null : uploadFilename,
-            path_64: upload64Error ? null : filename64,
+            ...pending.paths,
             width,
             height,
             lat,
@@ -918,14 +802,23 @@ export const POST = async ({ request }) => {
           });
           // Clean up uploaded file if database insert fails
           console.log('Cleaning up uploaded file due to database error...');
-          await supabase.storage.from('images-512').remove([filename512]);
-          if (panoramaFilename) {
-            await supabase.storage.from('images-2048').remove([panoramaFilename]);
-          }
           throw error(500, `Database error: ${(dbError as any).message}`);
         }
 
-        console.log('Database insert successful:', dbData);
+        if (!dbData || (dbData as any).id !== id ||
+            (pending.panoramaPath && (dbData as any).page_settings?.panorama?.path !== pending.panoramaPath) ||
+            Object.entries(pending.paths).some(([field, value]) => (dbData as any)[field] !== value)) {
+          throw new Error('Datenbankeintrag konnte nicht bestätigt werden.');
+        }
+        pending = undefined;
+        if (shouldDeleteOriginal) {
+          try {
+            await supabase.storage.from('originals').remove([originalSupabasePath]);
+            console.log('🗑️ Original deleted from Supabase (save_originals false oder Hetzner ok)');
+          } catch (deleteErr) {
+            console.error('⚠️ Could not delete original from Supabase:', deleteErr);
+          }
+        }
 
         try {
           await refreshSimilarityVectorForItem(dbData as any);
@@ -933,13 +826,6 @@ export const POST = async ({ request }) => {
           console.warn('Failed to refresh similarity vector after upload:', vectorError);
         }
 
-        if (dbData) {
-          await mirrorPictures(dbData, {
-            64: upload64Error ? undefined : sizes[format64Key],
-            512: sizes[format512Key],
-            2048: upload2048Error ? undefined : sizes[format2048Key]
-          });
-        }
         results.push(dbData);
         successfulUploads.push(filename);
         console.log(`✅ Successfully processed: ${filename}`);
@@ -970,6 +856,7 @@ export const POST = async ({ request }) => {
         }
         
         } catch (fileError) {
+          if (pending) await discardIfUnused(supabaseAdmin,id, pending);
           console.error(`❌ Failed to process file: ${filename}`, fileError);
           failedUploads.push(filename);
           

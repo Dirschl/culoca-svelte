@@ -1,4 +1,4 @@
-import { removePictures } from '$lib/server/webPictureStore';
+import { removePictures, requirePictureStore } from '$lib/server/webPictureStore';
 import { json, error } from '@sveltejs/kit';
 import { requireAdmin } from '$lib/server/authedSupabase';
 
@@ -21,67 +21,18 @@ export const POST = async ({ request }) => {
       console.log(`\nProcessing image: ${imageId}`);
       
       try {
-        // Get image info from database
-        const { data: image, error: fetchError } = await supabase
-          .from('items')
-          .select('path_512, path_2048')
-          .eq('id', imageId)
-          .single();
-        
-        if (fetchError) {
-          console.error(`Error fetching image ${imageId}:`, fetchError);
-          results.push({ id: imageId, status: 'error', message: fetchError.message });
-          continue;
-        }
-        
-        if (!image) {
-          console.log(`Image ${imageId} not found in database`);
-          results.push({ id: imageId, status: 'not_found' });
-          continue;
-        }
-        
-        console.log(`Found image with paths: 512px=${image.path_512}, 2048px=${image.path_2048}`);
-        
-        // Delete from storage (both sizes)
-        const filesToDelete = [];
-        if (image.path_512) filesToDelete.push(image.path_512);
-        if (image.path_2048) filesToDelete.push(image.path_2048);
-        
-        if (filesToDelete.length > 0) {
-          // Delete from images-512 bucket
-          const { error: delete512Error } = await supabase.storage
-            .from('images-512')
-            .remove(filesToDelete);
-          
-          if (delete512Error) {
-            console.error(`Error deleting from images-512:`, delete512Error);
-          } else {
-            console.log(`Deleted from images-512: ${filesToDelete.join(', ')}`);
-          }
-          
-          // Delete from images-2048 bucket
-          const { error: delete2048Error } = await supabase.storage
-            .from('images-2048')
-            .remove(filesToDelete);
-          
-          if (delete2048Error) {
-            console.error(`Error deleting from images-2048:`, delete2048Error);
-          } else {
-            console.log(`Deleted from images-2048: ${filesToDelete.join(', ')}`);
-          }
-        }
-        
-        // Delete from database
-        const { error: deleteDbError } = await supabase
+        requirePictureStore();
+        const { data: deleted, error: deleteDbError } = await supabase
           .from('items')
           .delete()
-          .eq('id', imageId);
+          .eq('id', imageId).select('id,path_64,path_512,path_2048,page_settings').maybeSingle();
         
         if (deleteDbError) {
           console.error(`Error deleting from database:`, deleteDbError);
           results.push({ id: imageId, status: 'error', message: deleteDbError.message });
         } else {
-          await removePictures(imageId);
+          if (!deleted) throw new Error('Item nicht gelöscht');
+          if (!await removePictures(deleted)) throw new Error('Blob-Bereinigung ausstehend');
           console.log(`Successfully deleted image ${imageId} from database`);
           results.push({ id: imageId, status: 'deleted' });
         }

@@ -1,4 +1,5 @@
-import { mirrorPictures, removePictures } from '$lib/server/webPictureStore';
+import {readPanoramaSettings,renderPanorama} from '$lib/server/panorama';
+import { replacePictures } from '$lib/server/webPictureStore';
 import { json } from '@sveltejs/kit';
 import { createClient } from '@supabase/supabase-js';
 import { createClient as createWebdavClient } from 'webdav';
@@ -12,6 +13,7 @@ import {
 
 type ItemRow = {
   id: string;
+  updated_at: string | null;
   slug: string | null;
   profile_id: string | null;
   original_url: string | null;
@@ -82,25 +84,6 @@ type ServerClient = ReturnType<typeof createServerClient>;
  * Stellt sicher, dass der Upload wirklich im Bucket liegt (manchmal schlägt die DB danach fehl —
  * dann wären Pfade inkonsistent; hier fangen wir „stilles“ Scheitern früher).
  */
-async function verifyStorageReadable(
-  serverClient: ServerClient,
-  bucket: string,
-  objectPath: string,
-  label: string
-) {
-  const { data, error } = await serverClient.storage.from(bucket).download(objectPath);
-  if (error) {
-    throw new Error(`${label}: Objekt "${objectPath}" in "${bucket}" nicht lesbar: ${error.message}`);
-  }
-  if (!data) {
-    throw new Error(`${label}: Leere Antwort für "${bucket}/${objectPath}".`);
-  }
-  const buf = await data.arrayBuffer();
-  if (buf.byteLength < 32) {
-    throw new Error(`${label}: "${bucket}/${objectPath}" ist zu klein (${buf.byteLength} B) — Upload vermutlich fehlgeschlagen.`);
-  }
-}
-
 async function requireUser(request: Request) {
   const authHeader = request.headers.get('authorization');
   if (!authHeader?.startsWith('Bearer ')) {
@@ -138,7 +121,7 @@ async function loadItem(serverClient: ReturnType<typeof createServerClient>, ite
   const { data, error } = await serverClient
     .from('items')
     .select(
-      'id, slug, profile_id, original_url, original_name, path_64, path_512, path_2048, width, height, type_id, group_root_item_id, country_slug, district_slug, municipality_slug, title, description, caption, motif_label, keywords, country_name, state_name, region_name, district_name, municipality_name, locality_name, page_settings'
+      'id, updated_at, slug, profile_id, original_url, original_name, path_64, path_512, path_2048, width, height, type_id, group_root_item_id, country_slug, district_slug, municipality_slug, title, description, caption, motif_label, keywords, country_name, state_name, region_name, district_name, municipality_name, locality_name, page_settings'
     )
     .eq('id', itemId)
     .maybeSingle<ItemRow>();
@@ -290,60 +273,29 @@ export async function POST({ params, request }: any) {
       originalBuffer = Buffer.from(await file.arrayBuffer());
       uploadedMimeType = file.type || 'image/jpeg';
       replacementOriginalName = file.name || item.original_name;
-      replacementOriginalUrl = await uploadOriginalToHetzner(item.id, originalBuffer);
+
     } else {
       originalBuffer = await loadOriginalBuffer(item);
     }
 
+    const previousPanorama=readPanoramaSettings(item.page_settings);
+    const panorama = previousPanorama ? await renderPanorama(originalBuffer,{headingDegrees:previousPanorama.headingDegrees}) : null;
+    if(panorama)nextPageSettings.panorama={...(nextPageSettings.panorama as object),width:panorama.width,height:panorama.height,quality:panorama.quality,fileSize:panorama.fileSize};
     const qualitySettings = getImageQualitySettings();
     const sizes = await resizeJPG(originalBuffer);
     const format2048Key = `${qualitySettings.format2048}2048`;
     const format512Key = `${qualitySettings.format512}512`;
     const format64Key = `${qualitySettings.format64}64`;
-    const extension2048 = qualitySettings.format2048 === 'webp' ? '.webp' : '.jpg';
-    const extension512 = qualitySettings.format512 === 'webp' ? '.webp' : '.jpg';
-    const extension64 = qualitySettings.format64 === 'webp' ? '.webp' : '.jpg';
-    const path2048 = `${item.id}${extension2048}`;
-    const path512 = `${item.id}${extension512}`;
-    const path64 = `${item.id}${extension64}`;
-
-    // The existing files can change even if a later resize or DB update fails.
-    await removePictures(item.id);
-    const { error: upload2048Error } = await serverClient.storage.from('images-2048').upload(path2048, sizes[format2048Key], {
-      upsert: true,
-      contentType: qualitySettings.format2048 === 'webp' ? 'image/webp' : 'image/jpeg'
-    });
-    if (upload2048Error) throw new Error(upload2048Error.message);
-
-    const { error: upload512Error } = await serverClient.storage.from('images-512').upload(path512, sizes[format512Key], {
-      upsert: true,
-      contentType: qualitySettings.format512 === 'webp' ? 'image/webp' : 'image/jpeg'
-    });
-    if (upload512Error) throw new Error(upload512Error.message);
-
-    const { error: upload64Error } = await serverClient.storage.from('images-64').upload(path64, sizes[format64Key], {
-      upsert: true,
-      contentType: qualitySettings.format64 === 'webp' ? 'image/webp' : 'image/jpeg'
-    });
-    if (upload64Error) throw new Error(upload64Error.message);
-
-    await verifyStorageReadable(serverClient, 'images-2048', path2048, '2048px');
-    await verifyStorageReadable(serverClient, 'images-512', path512, '512px');
-    await verifyStorageReadable(serverClient, 'images-64', path64, '64px');
-
     const sharp = (await import('sharp')).default;
     const imageMeta = await sharp(originalBuffer).rotate().metadata();
 
     const updatePayload: Record<string, unknown> = {
-      updated_at: new Date().toISOString(),
-      path_2048: path2048,
-      path_512: path512,
-      path_64: path64,
       width: imageMeta.width || item.width,
       height: imageMeta.height || item.height
     };
 
     if (replacingOriginal) {
+      replacementOriginalUrl = await uploadOriginalToHetzner(item.id, originalBuffer);
       updatePayload.original_name = replacementOriginalName;
       updatePayload.original_url = replacementOriginalUrl;
 
@@ -420,47 +372,10 @@ export async function POST({ params, request }: any) {
       updatePayload.location_needs_review = false;
     }
 
-    const { data: updatedRows, error: updateError } = await serverClient
-      .from('items')
-      .update(updatePayload)
-      .eq('id', item.id)
-      .select(
-        'id, slug, is_private, admin_hidden, original_name, original_url, path_2048, path_512, path_64, width, height, type_id, profile_id, group_root_item_id, country_slug, district_slug, municipality_slug, title, description, caption, motif_label, keywords, country_name, state_name, region_name, district_name, municipality_name, locality_name, page_settings, location_needs_review, location_source, location_confidence, taxonomy_slug_suffix, created_at, updated_at'
-      );
-
-    if (updateError) {
-      throw new Error(
-        `Datenbank-Update fehlgeschlagen (Dateien liegen ggf. schon unter ${path512} / ${path2048} im Storage): ${updateError.message}`
-      );
-    }
-
-    const updatedItem = updatedRows?.[0];
-    if (!updatedItem) {
-      throw new Error(
-        `Keine Zeile aktualisiert für Item ${item.id}. Uploads wurden geschrieben (${path512}, ${path2048}, ${path64}) — prüfe RLS, Trigger oder ob die ID noch existiert.`
-      );
-    }
-
-    if (updatedItem.path_512 !== path512 || updatedItem.path_2048 !== path2048 || updatedItem.path_64 !== path64) {
-      console.error('[rerender] Pfad-Mismatch nach Update', {
-        itemId: item.id,
-        expected: { path512, path2048, path64 },
-        actual: {
-          path_512: updatedItem.path_512,
-          path_2048: updatedItem.path_2048,
-          path_64: updatedItem.path_64
-        }
-      });
-      throw new Error(
-        'Datenbank enthält nach dem Update andere path_* Werte als erwartet (Trigger/View?). Bitte Logs und items-Zeile prüfen.'
-      );
-    }
-
-    await mirrorPictures(updatedItem, {
+    if(panorama)updatePayload.page_settings=nextPageSettings;
+    const updatedItem = await replacePictures(serverClient, item, {
       64: sizes[format64Key], 512: sizes[format512Key], 2048: sizes[format2048Key]
-    });
-
-    console.log('[rerender] OK', { itemId: item.id, path512, path2048, path64 });
+    }, updatePayload, 'id, slug, is_private, admin_hidden, original_name, original_url, path_2048, path_512, path_64, width, height, type_id, profile_id, group_root_item_id, country_slug, district_slug, municipality_slug, title, description, caption, motif_label, keywords, country_name, state_name, region_name, district_name, municipality_name, locality_name, page_settings, location_needs_review, location_source, location_confidence, taxonomy_slug_suffix, created_at, updated_at', panorama?.buffer);
 
     if (replacingOriginal) {
       try {

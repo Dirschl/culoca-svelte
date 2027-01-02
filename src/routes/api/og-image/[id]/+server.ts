@@ -2,7 +2,7 @@ import type { RequestHandler } from '@sveltejs/kit';
 import sharp from 'sharp';
 import { supabase } from '$lib/supabaseClient';
 
-const SUPABASE_STORAGE_URL = 'https://caskhmcbvtevdwsolvwk.supabase.co/storage/v1/object/public';
+import { readPicture, photoTag } from '$lib/server/webPictureStore';
 
 export const GET: RequestHandler = async ({ params, fetch, url }) => {
   const { id } = params;
@@ -53,20 +53,9 @@ export const GET: RequestHandler = async ({ params, fetch, url }) => {
     return new Response('No image file', { status: 404 });
   }
   
-  const imgUrl = image.path_2048
-    ? `${SUPABASE_STORAGE_URL}/images-2048/${image.path_2048}`
-    : `${SUPABASE_STORAGE_URL}/images-512/${image.path_512}`;
-    
-  console.log(`📥 Fetching image from: ${imgUrl}`);
-  
-  const imgRes = await fetch(imgUrl);
-  console.log(`📊 Image fetch response status: ${imgRes.status}`);
-  
-  if (!imgRes.ok) {
-    console.error(`❌ Image fetch error: ${imgRes.status} ${imgRes.statusText}`);
-    return new Response(`Image file not found (Storage: ${imgRes.status})`, { status: 404 });
-  }
-  
+  if (image.is_private || image.admin_hidden) return new Response(null,{status:404});
+  const imgRes=await readPicture(image,image.path_2048 ? 2048 : 512);
+  if (!imgRes) return new Response(null,{status:503,headers:{'Cache-Control':'no-store'}});
   const imgBuffer = Buffer.from(await imgRes.arrayBuffer());
   console.log(`✅ Image loaded, size: ${imgBuffer.length} bytes`);
 
@@ -84,7 +73,8 @@ export const GET: RequestHandler = async ({ params, fetch, url }) => {
       return new Response(faviconBuffer, {
         headers: {
           'Content-Type': 'image/jpeg',
-          'Cache-Control': 'public, max-age=86400'
+          'Vercel-Cache-Tag': photoTag(image.id),
+        'Cache-Control': 'public, max-age=86400'
         }
       });
     } catch (e: any) {
@@ -145,7 +135,8 @@ export const GET: RequestHandler = async ({ params, fetch, url }) => {
   return new Response(outputBuffer, {
     headers: {
       'Content-Type': 'image/jpeg',
-      'Cache-Control': 'public, max-age=86400'
+      'Vercel-Cache-Tag': photoTag(image.id),
+        'Cache-Control': 'public, max-age=86400'
     }
   });
 }; 

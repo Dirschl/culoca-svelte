@@ -1,4 +1,4 @@
-import { removePictures } from '$lib/server/webPictureStore';
+import { removePictures, requirePictureStore } from '$lib/server/webPictureStore';
 import { json, error } from '@sveltejs/kit';
 import { requireItemMutation } from '$lib/server/authedSupabase';
 import { createClient } from 'webdav';
@@ -42,28 +42,22 @@ export const DELETE = async ({ params, request }) => {
     );
   }
 
+  requirePictureStore();
   // Delete only the row authorized by RLS. Never remove files for a denied mutation.
   const { data: item, error: deleteError } = await supabase
     .from('items')
     .delete()
     .eq('id', id)
-    .select('id, path_512, path_2048, path_64, original_url')
+    .select('id, path_512, path_2048, path_64, original_url, page_settings')
     .maybeSingle();
   if (deleteError) throw error(409, 'Inhalt konnte nicht gelöscht werden.');
   if (!item) throw error(404, 'Item not found');
 
-  await removePictures(item.id);
-
-  // 2. Lösche Bilder aus Supabase Storage
-  for (const [bucket, path] of [
-    ['images-512', item.path_512], ['images-2048', item.path_2048], ['images-64', item.path_64]
-  ]) {
-    if (path) await supabase.storage.from(bucket).remove([path]);
-  }
+  const webPicturesDeleted = await removePictures(item);
 
   // 3. Lösche Original von Hetzner (WebDAV)
   let hetznerDeleted = false;
-  if (item.original_url) {
+  if (item.original_url && new URL(request.url).searchParams.get('keepOriginal') !== '1') {
     try {
       const webdav = createClient(
         process.env.HETZNER_WEBDAV_URL!,
@@ -82,7 +76,7 @@ export const DELETE = async ({ params, request }) => {
     }
   }
 
-  return json({ success: true, hetznerDeleted });
+  return json({ success: true, hetznerDeleted, webPicturesDeleted });
 };
 
 type ItemRecord = {

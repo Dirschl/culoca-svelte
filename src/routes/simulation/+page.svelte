@@ -178,8 +178,8 @@
         return {
           ...img,
           distance: distance,
-          src: img.path_512 ? `https://caskhmcbvtevdwsolvwk.supabase.co/storage/v1/object/public/images-512/${img.path_512}` : '',
-          srcHD: img.path_2048 ? `https://caskhmcbvtevdwsolvwk.supabase.co/storage/v1/object/public/images-2048/${img.path_2048}` : ''
+          src: img.path_512 ? `https://culoca.com/images/embed/images-512/${img.path_512}` : '',
+          srcHD: img.path_2048 ? `https://culoca.com/images/embed/images-2048/${img.path_2048}` : ''
         };
       })
       .sort((a: any, b: any) => a.distance - b.distance)
@@ -438,8 +438,8 @@
       // Update pics store for right side (only images with GPS)
       const picsWithUrls = allImages.map(img => ({
         id: img.id,
-        src: `https://caskhmcbvtevdwsolvwk.supabase.co/storage/v1/object/public/images-512/${img.path_512}`,
-        srcHD: `https://caskhmcbvtevdwsolvwk.supabase.co/storage/v1/object/public/images-2048/${img.path_2048}`,
+        src: `https://culoca.com/images/embed/images-512/${img.path_512}`,
+        srcHD: `https://culoca.com/images/embed/images-2048/${img.path_2048}`,
         width: img.width,
         height: img.height,
         lat: img.lat,
@@ -642,7 +642,7 @@
         icon: L.divIcon({
           className: 'image-marker',
           html: `<div style="position: relative; width: 48px; height: 48px; border-radius: 50%; border: 3px solid white; box-shadow: 0 2px 8px rgba(0,0,0,0.4); cursor: pointer; overflow: hidden; background: #f0f0f0; display: flex; align-items: center; justify-content: center;" title="${img.title || 'Bild'}">
-            <img src="https://caskhmcbvtevdwsolvwk.supabase.co/storage/v1/object/public/images-64/${img.path_64}" 
+            <img src="https://culoca.com/images/embed/images-64/${img.path_64}"
                  style="width: 100%; height: 100%; object-fit: cover; border-radius: 50%;" 
                  alt="${img.title || 'Bild'}"
                  onerror="this.style.display='none'; this.parentElement.innerHTML='<div style=\'background: #4CAF50; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; color: white; font-size: 12px;\'>📷</div>'">
@@ -1141,7 +1141,7 @@
         {#each noGpsImagesList as img}
           <div class="compact-item" on:click={() => { const url = new URL(getPublicItemHref(img), window.location.origin); url.searchParams.set('anchor', img.id); window.open(url.toString(), '_blank'); }}>
             <img 
-              src="https://caskhmcbvtevdwsolvwk.supabase.co/storage/v1/object/public/images-64/{img.path_64 || img.path_512}"
+              src="https://culoca.com/images/embed/images-64/{img.path_64 || img.path_512}"
               alt={img.title || 'Bild'}
               class="compact-thumbnail"
               loading="lazy"
@@ -1168,7 +1168,7 @@
         {#each incompleteImagesList as img}
           <div class="compact-item" on:click={() => { const url = new URL(getPublicItemHref(img), window.location.origin); url.searchParams.set('anchor', img.id); window.open(url.toString(), '_blank'); }}>
             <img 
-              src="https://caskhmcbvtevdwsolvwk.supabase.co/storage/v1/object/public/images-64/{img.path_64 || img.path_512}"
+              src="https://culoca.com/images/embed/images-64/{img.path_64 || img.path_512}"
               alt={img.title || 'Bild'}
               class="compact-thumbnail"
               loading="lazy"

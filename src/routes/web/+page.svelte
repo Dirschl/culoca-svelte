@@ -243,7 +243,7 @@
     <div class="banner-section-fullwidth">
       <div class="banner-image-container" on:click={() => goToDetail(bannerImage)}>
         <img 
-          src="https://caskhmcbvtevdwsolvwk.supabase.co/storage/v1/object/public/images-2048/{bannerImage.path_2048}" 
+          src="https://culoca.com/images/embed/images-2048/{bannerImage.path_2048}"
           alt={bannerImage.title || 'Banner Bild'} 
           class="banner-image" 
         />

@@ -1,35 +1,29 @@
-# Öffentliche Webbilder in Frankfurt
+# Webbilder in Frankfurt
 
-Die Bildadressen auf culoca.com, die Permalinks, die Galerie und die Bild-Sitemap bleiben unabhängig vom Speicheranbieter. Der Server prüft die Sichtbarkeit in Supabase und liest zuerst die private Webkopie in Vercel Blob. Bei fehlender Version, Lesefehler oder Zeitüberschreitung vor der Antwort verwendet er die bisherigen Supabase-Buckets. Liefert Blob bereits einen Stream an den Browser, ist ein Quellenwechsel mitten im Stream ausgeschlossen.
+Culoca speichert alle aktiven 64er-, 512er- und 2048er-Varianten und die große 360°-Ansicht im privaten Vercel-Blob-Store des Projekts. Supabase hält die Datensätze, Zugriffsrechte und relativen Dateinamen. Originale, Avatare und geteilte Karten sind separat. Der Browser legt neue Originale zunächst im Supabase-Bucket `originals` ab. Der Server übernimmt sie je nach Speichereinstellung nach Hetzner. Scheitert diese Übernahme, bleibt das Original in Supabase erhalten. Webvarianten werden dort nicht mehr angelegt.
 
-## Daten und Zugriff
+## Pfade
 
-- Die Felder `path_64`, `path_512` und `path_2048` behalten ihren relativen Supabase-Objektnamen. Der Server bildet daraus pro öffentlichem Foto mit `type_id = 1` den Schlüssel `photos/v1/<UUID>/<Zeitstempel als Ziffern>/<Größe>.<Endung>`. Die Dateinamen müssen zur UUID gehören. Originale, Panoramen und fremde Pfade sind ausgeschlossen.
-- Erst nach erfolgreichem Upload in Supabase und bestätigtem Datenbankeintrag werden die erzeugten Varianten in Blob gespiegelt. Fehler der Kopie lassen den Upload gültig. Beim Ersetzen und Drehen aktualisiert die App die Bildversion. Beim Löschen eines Eintrags räumt sie dessen privates Präfix auf. Bei einem Fehler im Aufräumen können private Kopien übrig bleiben.
-- Änderungen an `updated_at` wechseln die Version auch bei reinen Metadatenänderungen. In dem Fall und nach einer externen Stapelbearbeitung greift bis zum nächsten Abgleich Supabase. Der Abgleich löscht keine älteren Versionen. Bei direkter Änderung von Dateien außerhalb der App muss auch die Datensatzversion aktualisiert werden.
-- Die kleinen Nachbar-Markierungen auf der Karte behalten den direkten Supabase-Pfad, um bei bis zu 300 Markierungen eine zusätzliche Einzelabfrage pro Marker zu vermeiden. Die Hauptbilder, die 512er-Galeriebilder und die eingebetteten Miniaturen nutzen die Bildrouten der Website.
-- Nur das Hauptbild ist für die Bildersuche vorgesehen. Vorschaubilder und eingebettete Varianten behalten `X-Robots-Tag: noimageindex`. Die vorhandenen öffentlichen Supabase-Buckets und die Cache-Laufzeiten bereits ausgelieferter Dateien sind beim nachträglichen Sperren von Bildern gesondert zu beachten.
+- Bestehende Datensätze behalten `<UUID>.<Endung>` in `path_64`, `path_512` und `path_2048`. Die erste Migration hat sie unter `photos/v1/<UUID>/<Zeitstempel>/<Größe>.<Endung>` gespeichert. Nach einer reinen Metadatenänderung wird bei einem Fehltreffer die eindeutige Version im Präfix der UUID ermittelt. Es gibt keine neuen Schreibvorgänge nach v1.
+- Neue und ersetzte Webbilder tragen die unveränderliche Version in den drei Feldern als `<UUID>--<Revision>.<Endung>`. Die zugehörigen Objekte liegen unter `photos/v2/<UUID>/<Revision>/<Größe>.<Endung>`. Änderungen an Titel oder GPS verändern den Schlüssel nicht. In der DB stehen keine privaten URLs oder Zugriffstoken.
+- Panoramen liegen unter `panoramas/v1/<UUID>/<Panoramadatei>`. Die Datei in `page_settings.panorama.path` hat 2:1-Format mit bis zu 8192 × 4096 Pixeln. Sie ist unabhängig von der flachen Vorschau.
+- Die Website liefert Hauptbilder weiterhin unter `/images/<slug>-2048.jpg` aus. Die eingebetteten Varianten unter `/images/embed/images-<Größe>/<Dateiname>` und ähnliche Bilder tragen `noimageindex`. Die Karte fasst gleichzeitige Anfragen an dieselbe Serverinstanz in Gruppen bis 60 IDs zusammen. Das CMS kann private und ausgeblendete Vorschauen authentifiziert für Eigentümer und Administratoren laden.
+- Bei Ausfall des privaten Stores werden Abrufe nicht aus einem früheren öffentlichen Bucket bedient. Eine fehlende 64er-Zuordnung darf die eingetragene 512er-Variante verwenden.
 
-## Betrieb
+## Speichern und Aufräumen
 
-Im bestehenden Projekt culoca-svelte ist der private Store über die Vercel-Projektidentität (OIDC) in Development und Production verbunden. Nur serverseitig `CULOCA_BLOB_STORE_ID` setzen. Ein statischer `BLOB_READ_WRITE_TOKEN` verhindert die Verwendung dieses Stores. Für einen Rückfall `CULOCA_BLOB_DISABLED=1` setzen und neu deployen. Das deaktiviert auch das Schreiben und Aufräumen der privaten Kopien. Die Datenbank und die Supabase-Dateien bleiben erhalten.
+Der Server schreibt eine neue Version und prüft jedes Objekt durch Zurücklesen vor dem Umschalten. Beim Ersetzen muss der bisherige Pfad samt Änderungszeit noch stimmen. Nach der Änderung entfernt er die vorige Version und invalidiert das Bild im CDN. Parallele neue Versionen werden nicht pauschal gelöscht. Bei unklarer Datenbankantwort prüft der Server die Referenzen vor einem Rollback. Nach einer bestätigten Datensatzlöschung räumt er die zugehörigen Varianten auf. Bei gemeldeten Fehlern die Protokolle mit dem aktuellen Bestand vergleichen. Niemals pauschal alle Dateien eines Präfixes löschen.
 
-Bei einem neuen Abruf zeigt `Server-Timing` die Quelle. Bei einem CDN-Treffer kann dieser Wert vom ursprünglichen Abruf stammen. Zur Diagnose zusätzlich `x-vercel-cache`, `X-Robots-Tag`, Content-Type und Prüfsumme vergleichen.
+## Wartung
 
-## Abgleich mit Node 24
-
-Im Projektverzeichnis mit lokaler Supabase-Serverkonfiguration und gültiger Vercel-Entwicklungsidentität arbeiten. Geheimnisse und Prüfprotokoll in einem geschützten Verzeichnis außerhalb des Git-Arbeitsbaums aufbewahren. Der erste Aufruf ermittelt nur die Anzahl öffentlicher Dateien.
+Node 24 und die Vercel-OIDC-Identität des verbundenen Projekts verwenden. Der Store wird mit `CULOCA_BLOB_STORE_ID` ausgewählt. Ein gleichzeitig gesetzter statischer `BLOB_READ_WRITE_TOKEN` verhindert den Zugriff. Temporäre Zugangsdaten außerhalb des Repositorys halten. Development und Production verwenden denselben privaten Store.
 
 ```sh
-node --env-file=.env --env-file=.env.local tools/sync-web-pictures.mjs
+node --env-file=.env --env-file=.env.local --env-file="${OIDC_ENV:?}" tools/sync-web-pictures.mjs
+node --env-file="${OIDC_ENV:?}" tools/repair-missing.mjs
+node --env-file="${OIDC_ENV:?}" tools/repair-missing.mjs --id UUID --apply
 ```
 
-Vor dem Schreiben Ziel-ID, Anzahl, Transfervolumen und verfügbares Guthaben prüfen. Das Beispiel nimmt an, dass die temporäre Datei unter OIDC_ENV die Projektidentität und die Store-ID enthält und STORE_ID die separat geprüfte ID des Ziel-Stores ist.
+Der erste Aufruf vergleicht alle aktiven Varianten und meldet fehlende oder unzugeordnete Objekte. Der zweite listet fehlende Pfade. Beim dritten Aufruf werden fehlende Varianten erzeugt, vorhandene Bilddaten bytegleich übernommen und die Pfade zusammen aktualisiert. Die automatische Ausrichtung verwendet das Original und schreibt erst mit `--apply`. Den Panorama-Editor für 360°-Bilder verwenden. Historische Skripte und SQL-Dateien für die alten Supabase-Buckets sind für diesen Bestand ungeeignet.
 
-```sh
-EXPECTED_BLOB_STORE_ID="${STORE_ID:?}" PHOTO_SYNC_LIMIT=12120 PHOTO_SYNC_BYTES=3000000000 \
-  PHOTO_SYNC_LOG="${HOME}/.culoca/web-photos.jsonl" PHOTO_SYNC_WORKERS=4 \
-  node --env-file=.env --env-file=.env.local --env-file="${OIDC_ENV:?}" tools/sync-web-pictures.mjs --apply
-```
-
-Das Zielverzeichnis für das Protokoll muss existieren. Das Dateilimit gilt für den gesamten ausgewählten Bestand, das Bytelimit für die Quelldaten des jeweiligen Laufs. Beides sind technische Grenzen des Skripts. Die Abrechnung von Speicher, Lese- und Schreibvorgängen sowie Transfer erfolgt separat. Die Verifikation liest jede neue private Kopie zurück und vergleicht SHA-256. Beim Wiederholen mit demselben Protokoll werden passende Objekte mit bestätigter Größe und ETag übersprungen. Vorhandene abweichende Dateien werden gemeldet und nicht überschrieben.
+Bei einer Störung nur auf einen Build zurückgehen, der beide Blob-Pfadvarianten lesen kann. Der frühere Pilot mit Supabase-Rückfall kennt keine v2-Pfade.

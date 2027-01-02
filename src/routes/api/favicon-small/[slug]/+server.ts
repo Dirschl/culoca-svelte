@@ -1,4 +1,4 @@
-import { readPicture } from '$lib/server/webPictureStore';
+import { readPicture, photoTag } from '$lib/server/webPictureStore';
 import { error } from '@sveltejs/kit';
 import { supabase } from '$lib/supabaseClient';
 
@@ -54,17 +54,9 @@ export const GET = async ({ params }) => {
       });
     }
 
-    // 3. Generiere die URL für das Bild
-    const baseUrl = 'https://caskhmcbvtevdwsolvwk.supabase.co/storage/v1/object/public';
     const bucket = item.path_64 ? 'images-64' : 'images-512';
-    const imageUrl = `${baseUrl}/${bucket}/${imagePath}`;
-    console.log('🔍 Generated image URL:', imageUrl);
-
-    // 4. Private Kopie mit Rückfall auf Supabase
-    const response = await readPicture(item, item.path_64 ? 64 : 512) ?? await fetch(imageUrl);
-    
-    console.log('🔍 Image response:', { status: response.status, ok: response.ok, headers: Object.fromEntries(response.headers.entries()) });
-    
+    const response = await readPicture(item, item.path_64 ? 64 : 512);
+    if (!response) return new Response(null,{status:503,headers:{'Cache-Control':'no-store'}});
     if (!response.ok) {
       console.log('🔍 Failed to fetch image');
       return new Response(null, {
@@ -84,7 +76,8 @@ export const GET = async ({ params }) => {
       status: 200,
       headers: {
         'Content-Type': response.headers.get('content-type') || 'image/jpeg',
-        'Cache-Control': 'public, max-age=3600, s-maxage=86400',
+        'Vercel-Cache-Tag': photoTag(item.id),
+          'Cache-Control': 'public, max-age=300, s-maxage=86400',
         'Content-Disposition': 'inline',
         'Access-Control-Allow-Origin': '*',
         'X-Favicon-Source': `Item: ${item.id} (${bucket})`

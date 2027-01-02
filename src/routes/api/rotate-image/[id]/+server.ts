@@ -1,4 +1,6 @@
-import { mirrorPictures, removePictures, type Size } from '$lib/server/webPictureStore';
+import { readAuthorizedPicture, pictureFields } from '$lib/server/webPictureStore';
+import { replacePictures } from '$lib/server/webPictureStore';
+import { resizeJPG, getImageQualitySettings } from '$lib/image';
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { createClient } from '@supabase/supabase-js';
@@ -46,95 +48,22 @@ export const POST: RequestHandler = async ({ params, request }) => {
       return json({ success: false, error: 'Permission denied' }, { status: 403 });
     }
 
-    // Bilder rotieren
-    const sizes = [
-      { pixels: 64, bucket: 'images-64', path: image.path_64 },
-      { pixels: 512, bucket: 'images-512', path: image.path_512 },
-      { pixels: 2048, bucket: 'images-2048', path: image.path_2048 }
-    ] as const;
-    await removePictures(image.id);
-    const rotated: Partial<Record<Size, Buffer>> = {};
-    let successCount = 0;
-    let totalCount = 0;
-    console.log('Starting rotation for image:', id);
-    console.log('Available sizes:', sizes.filter(s => s.path).map(s => `${s.bucket}/${s.path}`));
-    
-    for (const size of sizes) {
-      if (!size.path) {
-        console.log(`Skipping ${size.bucket} - no path`);
-        continue;
-      }
-      totalCount++;
-      console.log(`Processing ${size.bucket}/${size.path}...`);
-      
-      try {
-        // Download
-        const { data: imageData, error: downloadError } = await supabase.storage
-          .from(size.bucket)
-          .download(size.path);
-        if (downloadError) {
-          console.error(`Download error for ${size.bucket}/${size.path}:`, downloadError);
-          continue;
-        }
-        console.log(`Downloaded ${size.bucket}/${size.path}, size:`, imageData.size);
-        
-        // Rotate
-        const buffer = Buffer.from(await imageData.arrayBuffer());
-        console.log(`Original buffer size:`, buffer.length);
-        
-        const rotatedBuffer = await sharp(buffer)
-          .rotate(270)
-          .jpeg({ quality: 90 })
-          .toBuffer();
-        console.log(`Rotated buffer size:`, rotatedBuffer.length);
-        
-        // Upload
-        const { error: uploadError } = await supabase.storage
-          .from(size.bucket)
-          .upload(size.path, rotatedBuffer, {
-            upsert: true,
-            contentType: 'image/jpeg'
-          });
-        if (uploadError) {
-          console.error(`Upload error for ${size.bucket}/${size.path}:`, uploadError);
-        } else {
-          console.log(`Successfully rotated ${size.bucket}/${size.path}`);
-          rotated[size.pixels] = rotatedBuffer;
-          successCount++;
-        }
-      } catch (error) {
-        console.error(`Error rotating ${size.bucket}/${size.path}:`, error);
-      }
-    }
-    console.log(`Rotation complete: ${successCount}/${totalCount} images rotated`);
-    
-    // Return success even if only some images were rotated
-    if (successCount > 0) {
-      const { data: current } = await supabase.from('items')
-        .update({ updated_at: new Date().toISOString() }).eq('id', image.id)
-        .select('id,type_id,path_64,path_512,path_2048,is_private,admin_hidden,updated_at,created_at').maybeSingle();
-      if (current) await mirrorPictures(current, rotated);
-      return json({ 
-        success: true, 
-        message: `Successfully rotated ${successCount}/${totalCount} images`,
-        totalCount,
-        successCount,
-        sizes: sizes.filter(s => s.path).map(s => `${s.bucket}/${s.path}`)
-      });
-    } else {
-      return json({ 
-        success: false, 
-        error: 'Failed to rotate any images',
-        totalCount,
-        successCount
-      }, { status: 500 });
-    }
-  } catch (error) {
-    console.error('Rotation error:', error);
-    return json({ 
-      success: false, 
-      error: error instanceof Error ? error.message : 'Unknown error',
-      details: error instanceof Error ? error.stack : undefined
-    }, { status: 500 });
+    if(image.page_settings?.panorama?.enabled) return json({success:false,error:'360°-Panoramen können nicht um 90° gedreht werden.'},{status:400});
+    // Rotate once, then derive both thumbnails from the same largest available source.
+    const source = await readAuthorizedPicture(image, 2048);
+    if (!source) return json({success:false,error:'Hauptbild fehlt'}, {status:404});
+    const buffer = Buffer.from(await source.arrayBuffer());
+    const rotated = await sharp(buffer).rotate(270).png().toBuffer();
+    const settings = getImageQualitySettings();
+    const variants = await resizeJPG(rotated);
+    await replacePictures(supabase, image, {
+      64: variants[settings.format64 + '64'],
+      512: variants[settings.format512 + '512'],
+      2048: variants[settings.format2048 + '2048']
+    }, {width:image.height,height:image.width}, pictureFields);
+    return json({ success:true, message:'Successfully rotated 3/3 images',successCount:3,totalCount:3 });
+  } catch (err) {
+    console.error('Rotation failed',err);
+    return json({success:false,error:'Drehung fehlgeschlagen'}, {status:500});
   }
-}; 
+};

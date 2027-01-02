@@ -6,6 +6,7 @@
 </svelte:head>
 
 <script lang="ts">
+  import { authorizedPreview } from '$lib/authorizedPreview';
   import { onMount } from 'svelte';
   import { goto } from '$app/navigation';
   import { supabase } from '$lib/supabaseClient';
@@ -22,10 +23,10 @@
 
   function getThumbUrl(item: ProfileReviewItem) {
     if (item.path_64) {
-      return `https://caskhmcbvtevdwsolvwk.supabase.co/storage/v1/object/public/images-64/${item.path_64}`;
+      return `https://culoca.com/images/embed/images-64/${item.path_64}`;
     }
     if (item.path_512) {
-      return `https://caskhmcbvtevdwsolvwk.supabase.co/storage/v1/object/public/images-512/${item.path_512}`;
+      return `https://culoca.com/images/embed/images-512/${item.path_512}`;
     }
     return null;
   }
@@ -197,7 +198,7 @@
             <article class:foreign-item={isForeignItem(item)} class="moderation-item">
               <a class="thumb-link" href={item.editHref} target="_blank" rel="noreferrer">
                 {#if getThumbUrl(item)}
-                  <img src={getThumbUrl(item)} alt={item.title || item.original_name || item.slug} loading="lazy" />
+                  <img use:authorizedPreview src={getThumbUrl(item)} alt={item.title || item.original_name || item.slug} loading="lazy" />
                 {:else}
                   <div class="thumb-fallback">Kein Bild</div>
                 {/if}

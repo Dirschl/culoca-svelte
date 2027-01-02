@@ -130,8 +130,8 @@ export async function GET({ params }: any) {
                 // /images/similar/… → X-Robots-Tag noimageindex (nicht der Host-Item-Seite zuordnen)
                 const seoSrc = getSeoSimilarEmbedImageUrl(item.slug, item.path_512, '512');
                 const seoSrcHD = getSeoSimilarEmbedImageUrl(item.slug, item.path_2048 || item.path_512, '2048');
-                const fallbackSrc = `https://caskhmcbvtevdwsolvwk.supabase.co/storage/v1/object/public/images-512/${item.path_512}`;
-                const fallbackSrcHD = `https://caskhmcbvtevdwsolvwk.supabase.co/storage/v1/object/public/images-2048/${item.path_2048}`;
+                const fallbackSrc = `https://culoca.com/images/embed/images-512/${item.path_512}`;
+                const fallbackSrcHD = `https://culoca.com/images/embed/images-2048/${item.path_2048}`;
                 return {
                   id: item.id,
                   slug: item.slug,
@@ -146,7 +146,7 @@ export async function GET({ params }: any) {
                   distance,
                   src: seoSrc || fallbackSrc,
                   srcHD: seoSrcHD || fallbackSrcHD,
-                  src64: item.path_64 ? `https://caskhmcbvtevdwsolvwk.supabase.co/storage/v1/object/public/images-64/${item.path_64}` : fallbackSrc,
+                  src64: item.path_64 ? `https://culoca.com/images/embed/images-64/${item.path_64}` : fallbackSrc,
                   width: item.width,
                   height: item.height,
                   title: item.title || item.original_name || 'Bild',
@@ -177,8 +177,8 @@ export async function GET({ params }: any) {
               const geoItem = geoById.get(item.id) || item;
               const seoSrc = getSeoSimilarEmbedImageUrl(item.slug, item.path_512, '512');
               const seoSrcHD = getSeoSimilarEmbedImageUrl(item.slug, item.path_2048 || item.path_512, '2048');
-              const fallbackSrc = `https://caskhmcbvtevdwsolvwk.supabase.co/storage/v1/object/public/images-512/${item.path_512}`;
-              const fallbackSrcHD = `https://caskhmcbvtevdwsolvwk.supabase.co/storage/v1/object/public/images-2048/${item.path_2048}`;
+              const fallbackSrc = `https://culoca.com/images/embed/images-512/${item.path_512}`;
+              const fallbackSrcHD = `https://culoca.com/images/embed/images-2048/${item.path_2048}`;
               return {
                 id: item.id,
                 slug: item.slug,
@@ -193,7 +193,7 @@ export async function GET({ params }: any) {
                 distance: item.distance,
                 src: seoSrc || fallbackSrc,
                 srcHD: seoSrcHD || fallbackSrcHD,
-                src64: item.path_64 ? `https://caskhmcbvtevdwsolvwk.supabase.co/storage/v1/object/public/images-64/${item.path_64}` : fallbackSrc,
+                src64: item.path_64 ? `https://culoca.com/images/embed/images-64/${item.path_64}` : fallbackSrc,
                 width: item.width,
                 height: item.height,
                 title: item.title || item.original_name || 'Bild',

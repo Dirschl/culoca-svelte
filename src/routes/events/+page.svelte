@@ -66,10 +66,10 @@
 
   function buildImageUrl(event: EventCard) {
     if (event.path_64) {
-      return `https://caskhmcbvtevdwsolvwk.supabase.co/storage/v1/object/public/images-64/${event.path_64}`;
+      return `https://culoca.com/images/embed/images-64/${event.path_64}`;
     }
     if (event.path_512) {
-      return `https://caskhmcbvtevdwsolvwk.supabase.co/storage/v1/object/public/images-512/${event.path_512}`;
+      return `https://culoca.com/images/embed/images-512/${event.path_512}`;
     }
     return '';
   }

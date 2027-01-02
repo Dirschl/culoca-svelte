@@ -108,14 +108,14 @@
       // Fallback to Supabase URLs if SEO URL not available
       let fallbackSrc = '';
       if (img.path_512) {
-        fallbackSrc = `https://caskhmcbvtevdwsolvwk.supabase.co/storage/v1/object/public/images-512/${img.path_512}`;
+        fallbackSrc = `https://culoca.com/images/embed/images-512/${img.path_512}`;
       } else if (img.path_2048) {
-        fallbackSrc = `https://caskhmcbvtevdwsolvwk.supabase.co/storage/v1/object/public/images-2048/${img.path_2048}`;
+        fallbackSrc = `https://culoca.com/images/embed/images-2048/${img.path_2048}`;
       } else if (img.path_64) {
-        fallbackSrc = `https://caskhmcbvtevdwsolvwk.supabase.co/storage/v1/object/public/images-64/${img.path_64}`;
+        fallbackSrc = `https://culoca.com/images/embed/images-64/${img.path_64}`;
       }
       const fallbackSrcHD = img.path_2048 
-        ? `https://caskhmcbvtevdwsolvwk.supabase.co/storage/v1/object/public/images-2048/${img.path_2048}` 
+        ? `https://culoca.com/images/embed/images-2048/${img.path_2048}`
         : fallbackSrc;
       
       return {
@@ -204,14 +204,14 @@
           // Fallback to Supabase URLs if SEO URL not available
           let fallbackSrc = '';
           if (img.path_512) {
-            fallbackSrc = `https://caskhmcbvtevdwsolvwk.supabase.co/storage/v1/object/public/images-512/${img.path_512}`;
+            fallbackSrc = `https://culoca.com/images/embed/images-512/${img.path_512}`;
           } else if (img.path_2048) {
-            fallbackSrc = `https://caskhmcbvtevdwsolvwk.supabase.co/storage/v1/object/public/images-2048/${img.path_2048}`;
+            fallbackSrc = `https://culoca.com/images/embed/images-2048/${img.path_2048}`;
           } else if (img.path_64) {
-            fallbackSrc = `https://caskhmcbvtevdwsolvwk.supabase.co/storage/v1/object/public/images-64/${img.path_64}`;
+            fallbackSrc = `https://culoca.com/images/embed/images-64/${img.path_64}`;
           }
           const fallbackSrcHD = img.path_2048 
-            ? `https://caskhmcbvtevdwsolvwk.supabase.co/storage/v1/object/public/images-2048/${img.path_2048}` 
+            ? `https://culoca.com/images/embed/images-2048/${img.path_2048}`
             : fallbackSrc;
           
           return {

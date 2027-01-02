@@ -1,5 +1,6 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
+import { buildItemHeroCdnImageUrl } from '$lib/seo/itemHeroImageUrl';
 import { getPublicItemHref } from '$lib/content/routing';
 
 type HealthEntry = {
@@ -116,9 +117,8 @@ export const GET: RequestHandler = async () => {
 
     // Check image URLs (sample first 10)
     for (const item of sampleItems) {
-      const imagePath = item.path_2048 || item.path_512;
-      const imageBucket = item.path_2048 ? 'images-2048' : 'images-512';
-      const imageUrl = `https://caskhmcbvtevdwsolvwk.supabase.co/storage/v1/object/public/${imageBucket}/${imagePath}`;
+      const imageUrl = buildItemHeroCdnImageUrl(item);
+      if(!imageUrl) continue;
       
       try {
         const response = await fetch(imageUrl, { method: 'HEAD' });

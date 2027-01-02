@@ -599,13 +599,13 @@
       // Set background image - try multiple paths
       let imageUrl = '';
       if (image.path_64) {
-        imageUrl = `https://caskhmcbvtevdwsolvwk.supabase.co/storage/v1/object/public/images-64/${image.path_64}`;
+        imageUrl = `https://culoca.com/images/embed/images-64/${image.path_64}`;
       } else if (image.path_512) {
         // Fallback to 512px image path
-        imageUrl = `https://caskhmcbvtevdwsolvwk.supabase.co/storage/v1/object/public/images-512/${image.path_512}`;
+        imageUrl = `https://culoca.com/images/embed/images-512/${image.path_512}`;
       } else if (image.path) {
         // Fallback to main image path
-        imageUrl = `https://caskhmcbvtevdwsolvwk.supabase.co/storage/v1/object/public/images/${image.path}`;
+        imageUrl = `https://culoca.com/images/embed/images-512/${image.path}`;
       }
       
       // Load image for marker

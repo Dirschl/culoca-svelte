@@ -1,3 +1,5 @@
+import { readPicture, pictureFields } from '$lib/server/webPictureStore';
+import { supabaseAdmin as photoDB } from '$lib/supabaseAdmin';
 import type { Gravity, Metadata, Sharp } from 'sharp';
 import { promises as fs } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -336,31 +338,17 @@ export async function fetchOriginalItemBuffer(
 	}
 }
 
-async function fetchPublicVariantBuffer(item: Pick<DownloadableItem, 'path_2048' | 'path_512'>) {
-	const supabaseUrl =
-		process.env.PUBLIC_SUPABASE_URL ||
-		process.env.VITE_SUPABASE_URL ||
-		import.meta.env.PUBLIC_SUPABASE_URL ||
-		import.meta.env.VITE_SUPABASE_URL ||
-		'https://caskhmcbvtevdwsolvwk.supabase.co';
-
-	const candidates = [
-		item.path_2048 ? `${supabaseUrl}/storage/v1/object/public/images-2048/${item.path_2048}` : null,
-		item.path_512 ? `${supabaseUrl}/storage/v1/object/public/images-512/${item.path_512}` : null
-	].filter(Boolean) as string[];
-
-	for (const url of candidates) {
-		try {
-			const response = await fetch(url);
-			if (response.ok) {
-				return Buffer.from(await response.arrayBuffer());
-			}
-		} catch (error) {
-			console.warn('Public variant fetch failed:', error);
-		}
-	}
-
-	return null;
+async function fetchPublicVariantBuffer(item: Pick<DownloadableItem, 'id' | 'path_2048' | 'path_512'>) {
+ if(!photoDB || !item.id) return null;
+ const {data,error} = await photoDB.from('items').select(pictureFields).eq('id',item.id).maybeSingle();
+ if(error||!data) return null;
+ for(const size of [2048,512] as const){
+  try{
+   const response=await readPicture(data,size);
+   if(response?.ok)return Buffer.from(await response.arrayBuffer());
+  }catch{console.warn('Public variant unavailable',item.id,size)}
+ }
+ return null;
 }
 
 function firstString(...values: Array<unknown>) {
