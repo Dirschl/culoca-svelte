@@ -1,4 +1,4 @@
-import { SITE_URL } from '$lib/seo/site';
+import { SITE_URL, toCanonicalAbsoluteUrl } from '$lib/seo/site';
 
 const IMAGES_BASE = `${SITE_URL}/images`;
 
@@ -17,4 +17,15 @@ export function buildItemHeroCdnImageUrl(item: {
 	const fileExtension = extensionMatch ? extensionMatch[0].toLowerCase() : '.jpg';
 	const sizeSuffix = '2048';
 	return `${IMAGES_BASE}/${item.slug}-${sizeSuffix}${fileExtension}`;
+}
+
+/** Das Hauptbild bereits im HTTP-Header ankündigen, bevor das HTML geparst ist. */
+export function itemLinkHeader(
+	canonical: string,
+	image: Parameters<typeof buildItemHeroCdnImageUrl>[0],
+	showImage: boolean
+) {
+	const url = showImage ? buildItemHeroCdnImageUrl(image) : null;
+	const link = `<${toCanonicalAbsoluteUrl(canonical)}>; rel="canonical"`;
+	return url ? `<${url}>; rel=preload; as=image; fetchpriority=high, ${link}` : link;
 }

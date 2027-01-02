@@ -106,6 +106,7 @@ async function fetchFirstAvailableImage(
 			if (response.ok) {
 				return { bucket, path, response };
 			}
+			await response.body?.cancel();
 			console.warn(`⚠️ [Images] Miss ${bucket}/${path}: ${response.status}`);
 		} catch (e) {
 			console.warn(`⚠️ [Images] Fetch error ${bucket}/${path}:`, e);
@@ -132,7 +133,7 @@ export async function respondPublicImage(
 			status: 400,
 			headers: {
 				'Content-Type': 'text/plain',
-				'Cache-Control': 'public, max-age=3600'
+				'Cache-Control': 'no-store'
 			}
 		});
 	}
@@ -172,7 +173,7 @@ export async function respondPublicImage(
 		const { data: rows, error: dbError } = await dbForPublicImages
 			.from('items')
 			.select(
-				'id, slug, path_2048, path_512, title, description, is_private, created_at, updated_at'
+				'id, slug, path_2048, path_512, admin_hidden, is_private, created_at, updated_at'
 			)
 			.eq('slug', actualSlug)
 			.limit(1);
@@ -185,18 +186,18 @@ export async function respondPublicImage(
 				status: 404,
 				headers: {
 					'Content-Type': 'text/plain',
-					'Cache-Control': 'public, max-age=3600'
+					'Cache-Control': 'no-store'
 				}
 			});
 		}
 
-		if (item.is_private) {
+		if (item.is_private || item.admin_hidden) {
 			console.error(`❌ [Images] Item is private: ${actualSlug}`);
 			return new Response('Image not found', {
 				status: 404,
 				headers: {
 					'Content-Type': 'text/plain',
-					'Cache-Control': 'public, max-age=3600'
+					'Cache-Control': 'no-store'
 				}
 			});
 		}
@@ -220,18 +221,13 @@ export async function respondPublicImage(
 				status: 404,
 				headers: {
 					'Content-Type': 'text/plain',
-					'Cache-Control': 'public, max-age=3600'
+					'Cache-Control': 'no-store'
 				}
 			});
 		}
 
 		const { bucket, path: imagePath, response: imageResponse } = hit;
-		const imageBuffer = await imageResponse.arrayBuffer();
 		const contentType = imageResponse.headers.get('Content-Type') || 'image/jpeg';
-
-		console.log(
-			`✅ [Images] Served ${bucket}/${imagePath} (${imageBuffer.byteLength} bytes) for slug ${actualSlug}`
-		);
 
 		let fileExtension = requestedExtension;
 		if (!fileExtension) {
@@ -256,6 +252,7 @@ export async function respondPublicImage(
 
 		const ifNoneMatch = request.headers.get('if-none-match');
 		if (ifNoneMatch === etag) {
+			await imageResponse.body?.cancel();
 			return new Response(null, {
 				status: 304,
 				headers: {
@@ -281,7 +278,8 @@ export async function respondPublicImage(
 			'X-Content-Type-Options': 'nosniff'
 		});
 
-		return new Response(imageBuffer, {
+		// Den ersten Bildblock sofort weitergeben, auch bei leerem CDN-Cache.
+		return new Response(imageResponse.body, {
 			status: 200,
 			headers
 		});
@@ -291,7 +289,7 @@ export async function respondPublicImage(
 			status: 500,
 			headers: {
 				'Content-Type': 'text/plain',
-				'Cache-Control': 'public, max-age=3600'
+				'Cache-Control': 'no-store'
 			}
 		});
 	}

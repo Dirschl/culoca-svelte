@@ -61,6 +61,15 @@ it.each([
   expect((await documentResponse(after)).status).toBe(200);
 });
 
-it('preserves different spellings in existing addresses', async () => {
-  expect((await documentResponse('/de/altoetting/altotting/kapelle')).status).toBe(200);
+it.each([
+  ['/region/de/bayern/oberbayern/altoetting/altotting', '/region/de/bayern/oberbayern/altoetting'],
+  ['/region/de/bayern/oberbayern/muehldorf-am-inn/muhldorf', '/region/de/bayern/oberbayern/muehldorf-am-inn/muehldorf'],
+  ['/images/mossling-isen-muehldorf-am-inn-oberbayern-inn-salzach-johann-dirschl-2048.jpg',
+    '/images/moessling-isen-muehldorf-am-inn-oberbayern-inn-salzach-johann-dirschl-2048.jpg'],
+  ['/de/passau/kosslarn/aussicht-kosslarn-nach-bad-griesbach-passau-niederbayern-johann-dirschl/download',
+    '/de/passau/koesslarn/aussicht-koesslarn-nach-bad-griesbach-passau-niederbayern-johann-dirschl/download']
+])('redirects legacy umlauts directly to the target (%s)', async (before, after) => {
+  const response = await documentResponse(before);
+  expect(response.status).toBe(301);
+  expect(response.headers.get('location')).toBe('https://culoca.com' + after);
 });

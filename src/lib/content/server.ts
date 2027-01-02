@@ -255,6 +255,7 @@ async function getItemBySlug(supabase: ReturnType<typeof createSupabaseServerCli
 	const { data, error: itemError } = await supabase
 		.from('items')
 		.select(ITEM_SELECT)
+		.or('admin_hidden.eq.false,admin_hidden.is.null')
 		.eq('slug', slug)
 		.limit(1)
 		.maybeSingle<ItemRecord>();
@@ -274,6 +275,7 @@ async function getNamedRootByGroupSlug(
 	const { data, error: itemError } = await supabase
 		.from('items')
 		.select(ITEM_SELECT)
+		.or('admin_hidden.eq.false,admin_hidden.is.null')
 		.eq('type_id', typeId)
 		.eq('group_slug', groupSlug)
 		.is('group_root_item_id', null)
@@ -307,6 +309,7 @@ async function getRootItem(supabase: ReturnType<typeof createSupabaseServerClien
 	const { data, error: rootError } = await supabase
 		.from('items')
 		.select(ITEM_SELECT)
+		.or('admin_hidden.eq.false,admin_hidden.is.null')
 		.eq('id', item.group_root_item_id)
 		.maybeSingle<ItemRecord>();
 
@@ -324,6 +327,7 @@ async function getGroupItems(
 	const { data, error: groupError } = await supabase
 		.from('items')
 		.select(ITEM_SELECT)
+		.or('admin_hidden.eq.false,admin_hidden.is.null')
 		.eq('group_root_item_id', rootItem.id)
 		.order('sort_order', { ascending: true, nullsFirst: false })
 		.order('created_at', { ascending: true });
@@ -574,28 +578,21 @@ export async function loadContentPage(args: {
 	skipCanonicalRedirect?: boolean;
 }) {
 	const supabase = createSupabaseServerClient();
-	const typeMap = await getTypeMap(supabase);
 	const requestedPath = normalizePath(args.requestedPath);
-	let item: ItemRecord | null = null;
-	let type: Partial<ContentTypeDefinition> | null = null;
-
-	if (args.typeSlugHint && args.groupSlugHint) {
-		const hintedType = getTypeBySlug(args.typeSlugHint);
-		if (hintedType?.id) {
-			const namedRoot = await getNamedRootByGroupSlug(supabase, hintedType.id, args.groupSlugHint);
-			if (namedRoot && args.slug === args.groupSlugHint) {
-				item = namedRoot;
-				type = typeMap.get(namedRoot.type_id || hintedType.id) ?? hintedType;
-			}
-		}
-	}
-
-	if (!item) {
-		item = await getItemBySlug(supabase, args.slug);
-		if (item?.type_id) {
-			type = typeMap.get(item.type_id) ?? DEFAULT_CONTENT_TYPE_BY_ID.get(item.type_id) ?? null;
-		}
-	}
+	const hintedType = args.typeSlugHint && args.groupSlugHint && args.slug === args.groupSlugHint
+		? getTypeBySlug(args.typeSlugHint)
+		: null;
+	// Bei direkten Fotoeinstiegen sind Typen und Motiv voneinander unabhängig.
+	const [typeMap, item] = await Promise.all([
+		getTypeMap(supabase),
+		hintedType?.id && args.groupSlugHint
+			? getNamedRootByGroupSlug(supabase, hintedType.id, args.groupSlugHint)
+					.then(root => root ?? getItemBySlug(supabase, args.slug))
+			: getItemBySlug(supabase, args.slug)
+	]);
+	let type = item?.type_id
+		? typeMap.get(item.type_id) ?? DEFAULT_CONTENT_TYPE_BY_ID.get(item.type_id) ?? null
+		: hintedType;
 
 	if (!item) {
 		throw error(404, 'Item not found');
@@ -622,11 +619,15 @@ export async function loadContentPage(args: {
 	}
 
 	const ownerProfileId = item.profile_id ?? item.user_id ?? null;
-	const [profileData, groupItems, seoLinks, localPhotoLinks] = await Promise.all([
+	const salesGloballyEnabled = isCulocaSalesEnabled();
+	const [profileData, groupItems, seoLinks, localPhotoLinks, saleEligible] = await Promise.all([
 		getProfile(supabase, ownerProfileId),
 		getGroupItems(supabase, rootItem),
 		getSeoLinks(supabase, item, typeMap),
-		type?.slug === 'foto' ? localPhotos(supabase, item) : []
+		type?.slug === 'foto' ? localPhotos(supabase, item) : [],
+		type?.slug === 'foto' && salesGloballyEnabled
+			? isItemEligibleForSale(supabase, item, { salesGloballyEnabled })
+			: false
 	]);
 
 	const countryNameResolved = resolveCountryNameForPayload(item);
@@ -692,15 +693,10 @@ export async function loadContentPage(args: {
 					}) as Record<string, unknown>
 				);
 
-	const salesGloballyEnabled = isCulocaSalesEnabled();
 	const creatorOptIn = profileData.profile?.culoca_licensing_opt_in === true;
 	const creatorAutoApprove = profileData.profile?.culoca_licensing_auto_approve === true;
 	const culocaDenial = getCulocaSaleDenial(item.stock_settings);
 	const shopApproved = resolveItemShopApproved(item.stock_settings, creatorAutoApprove);
-	const saleEligible =
-		type?.slug === 'foto' &&
-		salesGloballyEnabled &&
-		(await isItemEligibleForSale(supabase, item, { salesGloballyEnabled }));
 
 	return {
 		image: imageForClient,

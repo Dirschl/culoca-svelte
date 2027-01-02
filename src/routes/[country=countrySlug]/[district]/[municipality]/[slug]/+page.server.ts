@@ -1,6 +1,6 @@
 import { redirect } from '@sveltejs/kit';
 import { loadContentPage } from '$lib/content/server';
-import { toCanonicalAbsoluteUrl } from '$lib/seo/site';
+import { itemLinkHeader } from '$lib/seo/itemHeroImageUrl';
 import { buildGeoHubPageData, loadGeoHubBySegments } from '$lib/seo/hubServer';
 import { getHubSeoPolicy } from '$lib/seo/policy';
 
@@ -32,7 +32,7 @@ export const load = async ({
 
     if (result.canonicalPath) {
       setHeaders({
-        Link: `<${toCanonicalAbsoluteUrl(result.canonicalPath)}>; rel="canonical"`
+        Link: itemLinkHeader(result.canonicalPath, result.image, result.type?.show_image !== false)
       });
     }
 
