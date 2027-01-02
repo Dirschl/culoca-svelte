@@ -19,7 +19,9 @@ export function enrolled(id: string) {
 
 export function storeId() {
 	const id = process.env.CULOCA_BLOB_STORE_ID;
-	return process.env.CULOCA_BLOB_DISABLED !== '1' && process.env.VERCEL_OIDC_TOKEN &&
+	// Vercel functions supply OIDC through request context. Let the SDK resolve it.
+	// Do not let an unrelated static token silently select a different store.
+	return process.env.CULOCA_BLOB_DISABLED !== '1' && !process.env.BLOB_READ_WRITE_TOKEN &&
 		id && /^store_[a-zA-Z0-9]+$/.test(id) ? id : undefined;
 }
 

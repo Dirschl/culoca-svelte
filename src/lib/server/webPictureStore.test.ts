@@ -51,7 +51,8 @@ describe('Culoca private web derivatives', () => {
 		vi.mocked(put).mockRejectedValueOnce(new Error('write failed'));
 		await expect(mirrorPictures(photo,{64:Buffer.from('content')})).resolves.toBeUndefined();
 	});
-	it('streams only image bytes and omits upstream metadata', async () => {
+	it('allows SDK request-context OIDC and forwards only image bytes', async () => {
+		vi.stubEnv('VERCEL_OIDC_TOKEN',undefined);
 		const r = new Response('pixels');
 		vi.mocked(get).mockResolvedValueOnce({statusCode:200,stream:r.body,blob:{contentType:'image/jpeg',size:6},headers:new Headers({'x-private':'secret'})} as any);
 		const response=await readPicture(photo,512);
